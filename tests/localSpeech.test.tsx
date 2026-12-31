@@ -131,7 +131,7 @@ describe('listening on this computer', () => {
 
   it('never fetches anything when a lesson loads the model', async () => {
     localStorage.setItem('deutsch_lehrerin_hearing', 'small');
-    void createRecogniser().prepare();
+    createRecogniser().prepare().catch(() => {}); // never finishes in this test
     expect(workers[0].postMessage).toHaveBeenCalledWith({ type: 'load', model: 'small', download: false }, []);
   });
 

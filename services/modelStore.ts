@@ -16,7 +16,8 @@ async function run<T>(mode: IDBTransactionMode, action: (files: IDBObjectStore) 
   const database = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(FILES, mode);
+      // strict: only finished once the file is really on the disk
+      const transaction = database.transaction(FILES, mode, { durability: 'strict' });
       const request = action(transaction.objectStore(FILES));
       // A full disk is only reported when the transaction ends
       transaction.oncomplete = () => resolve(request.result);
@@ -32,8 +33,8 @@ type Progress = (state: { progress: number; loaded: number; total: number }) => 
 /** The storage that the speech library asks for its files. */
 export const modelStore = {
   async match(url: string): Promise<Response | undefined> {
-    const file = await run<Blob | undefined>('readonly', (files) => files.get(url));
-    return file && new Response(file, { headers: { 'Content-Length': String(file.size) } });
+    const file = await run<ArrayBuffer | undefined>('readonly', (files) => files.get(url));
+    return file && new Response(file, { headers: { 'Content-Length': String(file.byteLength) } });
   },
 
   async put(url: string, response: Response, onProgress?: Progress): Promise<void> {
@@ -48,7 +49,14 @@ export const modelStore = {
       loaded += value.length;
       onProgress?.({ progress: total ? (loaded / total) * 100 : 0, loaded, total });
     }
-    await run('readwrite', (files) => files.put(new Blob(parts), url));
+    // Not a Blob: Chrome can fail to read a stored Blob back after a restart
+    const file = new Uint8Array(loaded);
+    let position = 0;
+    for (const part of parts) {
+      file.set(part, position);
+      position += part.length;
+    }
+    await run('readwrite', (files) => files.put(file.buffer, url));
   },
 };
 

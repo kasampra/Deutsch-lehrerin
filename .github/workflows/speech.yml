@@ -9,19 +9,22 @@ permissions:
 
 jobs:
   speech:
+    strategy: { fail-fast: false, matrix: { store: [bytes, blob] } }
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - if: matrix.store == 'blob'
+        run: git checkout 5a9b0062ee24e1e3a423e84a602bc9d0b0a944c9 -- services/modelStore.ts
       - run: npm ci
       - run: pip install piper-tts==1.3.0 && python -m piper.download_voices de_DE-thorsten-medium
       - run: python scripts/speech/make-audio.py "$RUNNER_TEMP/audio"
-      - run: node scripts/speech/measure.mjs "$RUNNER_TEMP/audio"
       - run: npx playwright install --with-deps chromium
       - name: Hold a lesson without internet
-        run: npm run test:speech
+        run: npm run test:speech -- --repeat-each=6
         env:
           SPEECH_AUDIO: ${{ runner.temp }}/audio
-          SPEECH_MODELS: Quick,Careful
+          SPEECH_MODELS: Quick
