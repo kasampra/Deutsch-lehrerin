@@ -1,46 +1,62 @@
-name: "Publish Release"
+name: Release
 
 on:
   push:
-    branches:
-      - main
+    tags: ["v*"]
+
+permissions:
+  contents: read
 
 jobs:
-  publish-tauri:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches the app version
+        run: |
+          app=$(jq -r .version package.json)
+          desktop=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$GITHUB_REF_NAME" != "v$app" ] || [ "$app" != "$desktop" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, package.json $app and tauri.conf.json $desktop must match."
+            exit 1
+          fi
+
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  installers:
+    needs: [version, ci]
     permissions:
       contents: write
     strategy:
       fail-fast: false
+      max-parallel: 1 # so the first job creates the draft and the others add to it
       matrix:
-        platform: [macos-latest, ubuntu-22.04, windows-latest]
-
+        platform: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-
-      - name: setup node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-22.04'
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-
-      - name: install frontend dependencies
-        run: npm install
-
-      - uses: tauri-apps/tauri-action@v0
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__ # tauri-action replaces this with the app version
-          releaseName: "Deutsch Lehrerin v__VERSION__"
-          releaseBody: "Sovereign AI German Tutor - Native Installer"
+          tagName: ${{ github.ref_name }}
+          releaseName: Deutsch-lehrerin ${{ github.ref_name }}
+          releaseBody: "Draft: test an installer and write the notes before publishing."
           releaseDraft: true
-          prerelease: false

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node scripts/ai/guard.mjs",
+        "powershell": "node scripts/ai/guard.mjs",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

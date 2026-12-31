@@ -1,36 +1,17 @@
-# 👩‍💻 Contributing to Deutsch-lehrerin
+# Contributing
 
-Thank you for helping build the future of Sovereign Language Learning!
+## Correct the German
 
-## 🏗️ Architecture Overview
-- **Frontend**: React 19 + TypeScript + Tailwind CSS.
-- **Desktop Wrapper**: Tauri (Rust).
-- **AI Layer**: `AIProvider` abstraction (Gemini, Ollama, LM Studio).
-- **Voice**: `LocalLiveClient` using Web Speech API.
+You do not need to code. Open an issue with the text, what is wrong and the right version. Lessons and exam tasks must be your own work. Do not copy from textbooks or official practice exams.
 
-## 🛠️ Development Setup
-1.  **Clone & Install**:
-    ```bash
-    git clone https://github.com/kasampra/Deutsch-lehrerin.git
-    cd Deutsch-lehrerin
-    npm install
-    ```
-2.  **Environment**:
-    Create a `.env` file if you want to use the Gemini provider:
-    ```env
-    VITE_GEMINI_API_KEY=your_key_here
-    ```
-3.  **Run Web**: `npm run dev`
-4.  **Run Desktop**: `npm run tauri dev`
+## Change the code
 
-## 🧪 Testing
-We use **Vitest** for UAT and unit testing.
-```bash
-npm run test
-```
-*Note: Please add tests for any new AI providers or core logic.*
+1. Open an issue first for anything larger than a small fix.
+2. Install with `npm install` and start with `npm run dev`.
+3. Write a test that fails, then the change that makes it pass.
+4. Run `bash scripts/verify.sh`. CI runs the same file.
+5. Open a PR and fill in the template.
 
-## 📜 Coding Standards
-- Use **Surgical Edits**: Keep changes focused and idiomatic.
-- **Type Safety**: No `any` unless absolutely necessary (e.g., mocking global browser APIs).
-- **Styling**: Prefer Vanilla CSS or Tailwind utility classes.
+The first run of the browser tests needs `npx playwright install chromium`. To use the Chrome you already have, set `PW_CHANNEL=chrome`.
+
+How changes move from idea to release is in [docs/DELIVERY.md](docs/DELIVERY.md). Contributions are licensed under GPL-3.0-or-later.

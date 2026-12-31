@@ -4,6 +4,7 @@ import { FeedbackReport, FeedbackCategory } from '../types';
 interface FeedbackReportProps {
   report: FeedbackReport;
   onClose: () => void;
+  onTrain?: () => void;
 }
 
 const CategoryCard: React.FC<{ title: string; data: FeedbackCategory; icon: string; color: string }> = ({ title, data, icon, color }) => (
@@ -48,11 +49,11 @@ const CategoryCard: React.FC<{ title: string; data: FeedbackCategory; icon: stri
   </div>
 );
 
-const FeedbackReportView: React.FC<FeedbackReportProps> = ({ report, onClose }) => {
+const FeedbackReportView: React.FC<FeedbackReportProps> = ({ report, onClose, onTrain }) => {
     
   const handleCopy = () => {
     const text = `
-Deutsch Daily Feedback Report:
+Deutsch-lehrerin report (AI estimate):
 ${report.generalSummary}
 
 --- GRAMMAR (${report.grammar.score}/10) ---
@@ -63,9 +64,6 @@ ${report.grammar.actionableTips.map(t => `- ${t}`).join('\n')}
 Tips:
 ${report.vocabulary.actionableTips.map(t => `- ${t}`).join('\n')}
 
---- PRONUNCIATION (${report.pronunciation.score}/10) ---
-Tips:
-${report.pronunciation.actionableTips.map(t => `- ${t}`).join('\n')}
     `;
     navigator.clipboard.writeText(text);
     alert("Report copied to clipboard!");
@@ -78,7 +76,13 @@ ${report.pronunciation.actionableTips.map(t => `- ${t}`).join('\n')}
         <h2 className="text-2xl font-bold mb-2">Session Complete!</h2>
         <p className="text-gray-300 leading-relaxed max-w-2xl">{report.generalSummary}</p>
         
-        <div className="flex gap-4 mt-6">
+        <p className="text-gray-400 text-xs mt-3">Scores are AI estimates, not exam results.</p>
+        <div className="flex flex-wrap gap-4 mt-6">
+            {onTrain && (
+              <button onClick={onTrain} className="bg-white text-gray-900 px-5 py-2 rounded-full text-sm font-semibold hover:bg-gray-100 transition-colors">
+                Practise your weak points
+              </button>
+            )}
             <button onClick={handleCopy} className="bg-white text-gray-900 px-5 py-2 rounded-full text-sm font-semibold hover:bg-gray-100 transition-colors flex items-center">
                 <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
                 Copy Report
@@ -89,7 +93,7 @@ ${report.pronunciation.actionableTips.map(t => `- ${t}`).join('\n')}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <CategoryCard 
             title="Grammar" 
             data={report.grammar} 
@@ -101,12 +105,6 @@ ${report.pronunciation.actionableTips.map(t => `- ${t}`).join('\n')}
             data={report.vocabulary} 
             icon="📚" 
             color="bg-purple-500" 
-        />
-        <CategoryCard 
-            title="Pronunciation" 
-            data={report.pronunciation} 
-            icon="🗣️" 
-            color="bg-orange-500" 
         />
       </div>
     </div>

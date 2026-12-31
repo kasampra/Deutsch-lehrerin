@@ -1,30 +1,23 @@
-# 🛡️ Sovereign AI Setup Guide
+# Use an AI on your own computer
 
-This guide will help you set up **Deutsch-lehrerin** to run 100% locally. No data leaves your machine, ensuring total privacy.
+With Ollama or LM Studio, what you say is answered on your computer. Your browser may still send your voice online to turn it into text. See [PRIVACY.md](PRIVACY.md).
 
-## Step 1: Install the Brain (Ollama)
-The "Brain" of the application is a Large Language Model. We recommend **Ollama** for its simplicity.
+## Ollama
 
-1.  Download Ollama from [ollama.com](https://ollama.com/).
-2.  Install and launch it.
-3.  Open your terminal and pull the German-optimized model:
-    ```bash
-    ollama pull llama3
-    ```
+1. Install [Ollama](https://ollama.com) and start it.
+2. Download a model: `ollama pull qwen2.5:7b`
+3. In the app, choose **Ollama**, press **Test Connection** and pick your model.
 
-## Step 2: Configure the App
-1.  Launch **Deutsch-lehrerin**.
-2.  In the landing screen, locate the **"Choose Your AI Brain"** section.
-3.  Select the **Ollama** icon.
-4.  Ensure Ollama is running in your system tray.
+Small models make mistakes in German. If your computer has the memory, a larger model usually does better.
 
-## Step 3: Local Voice (STT/TTS)
-The app uses the **Web Speech API** for Phase 1. 
-- **Chrome/Edge**: Provide the best experience for local speech recognition.
-- **Privacy Note**: While these APIs run in the browser, some browsers may send voice data to their own servers for processing. For 100% air-gapped privacy, stay tuned for Phase 2 (Whisper.cpp integration).
+## LM Studio
 
-## Troubleshooting
-- **Connection Error**: Ensure Ollama is running and accessible at `http://localhost:11434`.
-- **CORS Issues**: If the app cannot talk to Ollama, you may need to set an environment variable:
-  - **Windows**: `set OLLAMA_ORIGINS=*`
-  - **Mac/Linux**: `OLLAMA_ORIGINS="*" ollama serve`
+1. Install [LM Studio](https://lmstudio.ai), download a model and load it.
+2. Start its local server, and allow cross-origin requests (CORS) in the server settings.
+3. In the app, choose **LM Studio** and press **Test Connection**.
+
+## Problems
+
+- **"Frau Müller could not answer":** check that Ollama or LM Studio is running and the model is installed.
+- **The app cannot reach Ollama:** opening the app from `localhost` normally works without extra settings. If you open it from another address, set `OLLAMA_ORIGINS` to exactly that address and restart Ollama. Do not set it to `*`, because then any website you visit could use your AI.
+- **Nothing happens when you speak:** press **Mic Check** and use Chrome or Edge.
