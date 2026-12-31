@@ -22,7 +22,7 @@ export function isStopCommand(text: string): boolean {
 
 export class LocalLiveClient {
   private recognition: any | null = null;
-  private synthesis: SpeechSynthesis = window.speechSynthesis;
+  private synthesis: SpeechSynthesis | undefined = window.speechSynthesis;
   private isConnected: boolean = false;
   private isAISpeaking: boolean = false;
   private conversationHistory: { role: 'user' | 'assistant', content: string }[] = [];
@@ -35,7 +35,7 @@ export class LocalLiveClient {
       onTranscription: (item: TranscriptionItem) => void;
       onAudioLevel: (level: number, source: 'user' | 'ai') => void;
       /** The AI gave no answer. The session stays open so the learner can retry. */
-      onAIProblem?: () => void;
+      onAIProblem?: (error: unknown) => void;
       onAutoStop?: () => void;
     }
   ) {
@@ -109,7 +109,7 @@ export class LocalLiveClient {
 
   public async connect() {
     if (!this.recognition) {
-      this.fail('This browser does not support speech recognition. Use a current version of Chrome or Edge.');
+      this.fail('Speech recognition does not work here. Open the app in a current version of Chrome or Edge.');
       return;
     }
 
@@ -132,7 +132,7 @@ export class LocalLiveClient {
     } catch (e) {
       // Already stopped
     }
-    this.synthesis.cancel();
+    this.synthesis?.cancel();
     this.callbacks.onStateChange(ConnectionState.ERROR, message);
   }
 
@@ -145,7 +145,7 @@ export class LocalLiveClient {
         // Recognition might already be stopped
       }
     }
-    this.synthesis.cancel();
+    this.synthesis?.cancel();
     this.callbacks.onStateChange(ConnectionState.DISCONNECTED);
   }
 
@@ -180,7 +180,7 @@ export class LocalLiveClient {
       if (this.isConnected) this.handleAISpeech(responseText);
     } catch (error) {
       console.error("LLM Error:", error);
-      if (this.isConnected) this.callbacks.onAIProblem?.();
+      if (this.isConnected) this.callbacks.onAIProblem?.(error);
     }
   }
 
@@ -199,6 +199,7 @@ export class LocalLiveClient {
       timestamp: Date.now()
     });
 
+    if (!this.synthesis) return;
     const spokenText = sanitizeTTS(text);
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = 'de-DE';

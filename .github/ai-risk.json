@@ -26,6 +26,9 @@
     "package.json",
     "services/letterService.ts",
     "utils/progressUtils.ts",
-    "docs/PRIVACY.md"
+    "docs/PRIVACY.md",
+    "services/keyStore.ts",
+    "services/aiProvider.ts",
+    "components/KeySettings.tsx"
   ]
 }

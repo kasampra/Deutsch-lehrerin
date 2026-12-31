@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ConnectionState, TranscriptionItem, FeedbackReport, ProviderType, TutorStrictness } from './types';
 import { LiveClient } from './services/liveClient';
 import { LocalLiveClient } from './services/localLiveClient';
-import { AIProvider, GeminiProvider, OllamaProvider, LMStudioProvider } from './services/aiProvider';
+import { AIProvider, createProvider, DEFAULT_MODELS, explainProblem, needsKey, PROVIDER_NAMES } from './services/aiProvider';
+import { loadKey } from './services/keyStore';
 import { saveSession } from './utils/progressUtils';
 import { buildInstruction } from './services/teacherPrompt';
 import { TEACHER } from './constants';
@@ -33,12 +34,18 @@ const App: React.FC = () => {
   const [tutorStrictness, setTutorStrictness] = useState<TutorStrictness>(() => {
     return (localStorage.getItem('deutsch_lehrerin_strictness') as TutorStrictness) || TutorStrictness.BALANCED;
   });
-  const [geminiApiKey, setGeminiApiKey] = useState(() => {
-    return localStorage.getItem('deutsch_lehrerin_gemini_api_key') || '';
+  // The key carries its provider, so a key is never sent to the wrong company while switching
+  const [loadedKey, setLoadedKey] = useState<{ provider: ProviderType; key: string } | null>(null);
+  const apiKey = loadedKey?.provider === selectedProvider ? loadedKey.key : '';
+  const [models, setModels] = useState<Record<ProviderType, string>>(() => {
+    const oldLocalModel = localStorage.getItem('deutsch_lehrerin_selected_model');
+    return {
+      ...DEFAULT_MODELS,
+      ...(oldLocalModel && { [ProviderType.OLLAMA]: oldLocalModel, [ProviderType.LM_STUDIO]: oldLocalModel }),
+      ...JSON.parse(localStorage.getItem('deutsch_lehrerin_models') ?? '{}'),
+    };
   });
-  const [selectedModel, setSelectedModel] = useState(() => {
-    return localStorage.getItem('deutsch_lehrerin_selected_model') || 'qwen2.5:7b';
-  });
+  const selectedModel = models[selectedProvider];
 
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.DISCONNECTED);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -76,12 +83,20 @@ const App: React.FC = () => {
   }, [tutorStrictness]);
 
   useEffect(() => {
-    localStorage.setItem('deutsch_lehrerin_gemini_api_key', geminiApiKey);
-  }, [geminiApiKey]);
+    localStorage.setItem('deutsch_lehrerin_models', JSON.stringify(models));
+  }, [models]);
 
   useEffect(() => {
-    localStorage.setItem('deutsch_lehrerin_selected_model', selectedModel);
-  }, [selectedModel]);
+    if (!needsKey(selectedProvider)) return;
+    let current = true;
+    loadKey(selectedProvider)
+      .then((key) => { if (current) setLoadedKey({ provider: selectedProvider, key }); })
+      .catch((error) => {
+        console.error('Could not read the key:', error);
+        if (current) setNotice('Your computer\'s password store could not be opened, so your key was not loaded.');
+      });
+    return () => { current = false; };
+  }, [selectedProvider]);
 
   // Keep refs updated to prevent stale closures in callbacks
   const transcriptsRef = useRef(transcripts);
@@ -93,13 +108,6 @@ const App: React.FC = () => {
   useEffect(() => {
     timeLeftRef.current = timeLeft;
   }, [timeLeft]);
-
-  const aiHelp =
-    selectedProvider === ProviderType.OLLAMA
-      ? `Check that Ollama is running and the model "${selectedModel}" is installed.`
-      : selectedProvider === ProviderType.LM_STUDIO
-      ? `Check that the LM Studio server is running and the model "${selectedModel}" is loaded.`
-      : 'Check your Gemini API key and internet connection.';
 
   // Define handleStop first so it can be referenced in useEffect
   const handleStop = async () => {
@@ -129,7 +137,7 @@ const App: React.FC = () => {
     } catch (error) {
       console.error("Failed to generate feedback:", error);
       saveSession(session);
-      setNotice(`Your session was saved, but the report could not be created. ${aiHelp}`);
+      setNotice(`Your session was saved, but the report could not be created. ${explainProblem(selectedProvider, selectedModel, error)}`);
       return;
     } finally {
       setIsGeneratingFeedback(false);
@@ -144,27 +152,15 @@ const App: React.FC = () => {
     handleStopRef.current = handleStop;
   }, [handleStop]);
 
-  const aiProblemRef = useRef(() => {});
+  const aiProblemRef = useRef((_error: unknown) => {});
   useEffect(() => {
-    aiProblemRef.current = () => setNotice(`Frau Müller could not answer. ${aiHelp} Then say it again.`);
+    aiProblemRef.current = (error) =>
+      setNotice(`Frau Müller could not answer. ${explainProblem(selectedProvider, selectedModel, error)}`);
   });
 
   // Initialize Provider and Client
   useEffect(() => {
-    const apiKey = geminiApiKey || import.meta.env.VITE_GEMINI_API_KEY || '';
-    
-    // Create the AI Provider based on selection
-    if (selectedProvider === ProviderType.GEMINI) {
-      if (apiKey) {
-        aiProviderRef.current = new GeminiProvider(apiKey);
-      } else {
-        aiProviderRef.current = null;
-      }
-    } else if (selectedProvider === ProviderType.OLLAMA) {
-      aiProviderRef.current = new OllamaProvider(selectedModel);
-    } else if (selectedProvider === ProviderType.LM_STUDIO) {
-      aiProviderRef.current = new LMStudioProvider(selectedModel);
-    }
+    aiProviderRef.current = createProvider(selectedProvider, selectedModel, apiKey);
 
     // Create the appropriate Live Client
     const callbacks = {
@@ -177,7 +173,7 @@ const App: React.FC = () => {
         if (source === 'user') setUserVolume(level);
         else setAiVolume(level);
       },
-      onAIProblem: () => aiProblemRef.current(),
+      onAIProblem: (error: unknown) => aiProblemRef.current(error),
       onAutoStop: () => {
         handleStopRef.current();
       }
@@ -188,30 +184,19 @@ const App: React.FC = () => {
       tutorStrictness
     );
 
-    if (selectedProvider === ProviderType.GEMINI) {
-      if (apiKey) {
-        liveClientRef.current = new LiveClient(
-          apiKey,
-          activeSystemInstruction,
-          TEACHER.geminiVoice,
-          callbacks
-        );
-      } else {
-        liveClientRef.current = null;
-      }
-    } else if (aiProviderRef.current) {
-      liveClientRef.current = new LocalLiveClient(
-        aiProviderRef.current,
-        activeSystemInstruction,
-        callbacks
-      );
+    if (!aiProviderRef.current) {
+      liveClientRef.current = null;
+    } else if (selectedProvider === ProviderType.GEMINI) {
+      liveClientRef.current = new LiveClient(apiKey, activeSystemInstruction, TEACHER.geminiVoice, callbacks);
+    } else {
+      liveClientRef.current = new LocalLiveClient(aiProviderRef.current, activeSystemInstruction, callbacks);
     }
 
     return () => {
       liveClientRef.current?.disconnect();
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [selectedProvider, tutorStrictness, selectedModel, geminiApiKey, selectedScenario, customInstruction]);
+  }, [selectedProvider, tutorStrictness, selectedModel, apiKey, selectedScenario, customInstruction]);
 
   // Timer Logic
   useEffect(() => {
@@ -243,11 +228,7 @@ const App: React.FC = () => {
 
   const handleStart = async () => {
     if (!liveClientRef.current) {
-      if (selectedProvider === ProviderType.GEMINI) {
-        alert("Please enter a Gemini API Key in the settings below first.");
-      } else {
-        alert("AI Provider not initialized. Please ensure your local model server is running.");
-      }
+      setNotice(`Add your ${PROVIDER_NAMES[selectedProvider]} key under "Choose Your AI" first.`);
       return;
     }
     await startSession();
@@ -390,12 +371,11 @@ const App: React.FC = () => {
                               </h2>
                               <ProviderSelector 
                                 selected={selectedProvider}
-                                onSelect={setSelectedProvider}
-                                disabled={connectionState !== ConnectionState.DISCONNECTED}
-                                geminiApiKey={geminiApiKey}
-                                setGeminiApiKey={setGeminiApiKey}
-                                selectedModel={selectedModel}
-                                setSelectedModel={setSelectedModel}
+                                onSelect={(provider) => { setSelectedProvider(provider); setNotice(null); }}
+                                apiKey={apiKey}
+                                onKeyChange={(provider, key) => { setLoadedKey({ provider, key }); setNotice(null); }}
+                                model={selectedModel}
+                                onModelChange={(provider, model) => setModels((prev) => ({ ...prev, [provider]: model }))}
                               />
                             </div>
 

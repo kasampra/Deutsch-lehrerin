@@ -2,7 +2,7 @@
 
 A free, open-source German tutor. Talk to an AI teacher, get your mistakes corrected, and review them later as flashcards.
 
-**Status:** version 0.2, an early release. The aim is a complete path to the B1 exam. See [Roadmap](#roadmap).
+**Status:** version 0.3, an early release. The aim is a complete path to the B1 exam. See [Roadmap](#roadmap).
 
 ## What it does today
 
@@ -36,7 +36,13 @@ Open http://localhost:5173, then choose your AI:
 |---|---|
 | **Ollama** (on your computer) | [Ollama](https://ollama.com) and a model: `ollama pull qwen2.5:7b` |
 | **LM Studio** (on your computer) | [LM Studio](https://lmstudio.ai) with a model loaded and its server started |
-| **Gemini** (online) | A Gemini API key |
+| **Claude** (online) | An API key from the [Claude Console](https://platform.claude.com/settings/keys). A Pro or Max plan does not work |
+| **OpenAI** (online) | An [OpenAI API key](https://platform.openai.com/api-keys) |
+| **Gemini** (online) | A [Gemini API key](https://aistudio.google.com/apikey) |
+
+Online providers charge your account for what you use. Set a spending limit there before you start.
+
+The desktop app can be built from this repository, but it cannot hold spoken lessons yet, because its built-in browser may have no speech recognition. Use Chrome or Edge until version 0.4.
 
 Trouble connecting? See the [local setup guide](docs/SOVEREIGN_SETUP.md).
 
@@ -44,7 +50,6 @@ Trouble connecting? See the [local setup guide](docs/SOVEREIGN_SETUP.md).
 
 | Version | Adds |
 |---|---|
-| 0.3 | Your own Claude or OpenAI key, as well as Gemini |
 | 0.4 | One-click local setup, with speech that works offline |
 | 0.5 | Placement test and the first B1 lessons |
 | 0.6 | A full B1 mock exam |

@@ -46,6 +46,13 @@ async function ollama(page: Page) {
   });
 }
 
+test('a new learner can start in a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto('/');
+  await page.getByRole('button', { name: "Let's Get Started" }).click({ timeout: 3000 });
+  await expect(page.getByText('Scenario Lab')).toBeVisible();
+});
+
 test('looks right without internet and contacts no outside server', async ({ page }) => {
   const external = await open(page);
   await expect(page.getByRole('button', { name: /^🚀 ?Start/ })).toHaveCSS('background-color', 'rgb(0, 0, 0)');
@@ -107,4 +114,28 @@ test('backs up progress and restores it on a new device', async ({ page, browser
   await other.locator('input[type=file]').setInputFiles(file);
   await expect(other.getByText('Successfully imported 1 sessions and 1 flashcards!')).toBeVisible();
   await other.close();
+});
+
+test('checks a Claude key, holds a lesson, and forgets the key with the tab', async ({ page, context }) => {
+  await open(page, 'ANTHROPIC');
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const sent: string[] = [];
+  await page.route('https://api.anthropic.com/**', (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    sent.push(request.headers()['x-api-key']);
+    if (request.url().includes('/models')) return route.fulfill({ headers, json: { data: [{ id: 'claude-haiku-5-5' }] } });
+    return route.fulfill({ headers, json: { content: [{ type: 'text', text: 'Schön, dich zu hören!' }] } });
+  });
+  await page.getByLabel('Claude API key').fill('sk-example');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Your Claude key is ready')).toBeVisible();
+  await page.getByRole('button', { name: /Start: Freies/ }).click();
+  await page.evaluate(() => (window as any).say('Guten Tag'));
+  await expect(page.getByText('Schön, dich zu hören!')).toBeVisible();
+  expect(new Set(sent)).toEqual(new Set(['sk-example']));
+
+  const newTab = await context.newPage();
+  await open(newTab, 'ANTHROPIC');
+  await expect(newTab.getByLabel('Claude API key')).toBeVisible();
 });

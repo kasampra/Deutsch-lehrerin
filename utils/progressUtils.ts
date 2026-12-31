@@ -23,7 +23,7 @@ export interface SovereignBackup {
   settings?: {
     provider?: string | null;
     strictness?: string | null;
-    selectedModel?: string | null;
+    models?: string | null;
   };
 }
 
@@ -63,7 +63,7 @@ export const exportSovereignData = (): string => {
   const settings = {
     provider: localStorage.getItem('deutsch_lehrerin_provider'),
     strictness: localStorage.getItem('deutsch_lehrerin_strictness'),
-    selectedModel: localStorage.getItem('deutsch_lehrerin_selected_model'),
+    models: localStorage.getItem('deutsch_lehrerin_models'),
   };
 
   const backup: SovereignBackup = {
