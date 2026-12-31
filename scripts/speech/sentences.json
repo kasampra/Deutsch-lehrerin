@@ -1,0 +1,14 @@
+[
+  {"text": "Guten Tag, ich möchte meine Wohnung anmelden."},
+  {"text": "Können Sie das bitte wiederholen?"},
+  {"text": "Ich habe seit drei Tagen Halsschmerzen und Fieber."},
+  {"text": "Wie hoch sind die Nebenkosten für diese Wohnung?"},
+  {"text": "Was hältst du davon, wenn wir am Samstag ein Geschenk kaufen?"},
+  {"text": "Ja, gerne."},
+  {"text": "Ich habe gestern nach Hause gegangen.", "mistake": "habe gestern"},
+  {"text": "Ich möchte ein Termin machen.", "mistake": "ein Termin"},
+  {"text": "Er hat mir gesagt, dass er kommt morgen.", "mistake": "er kommt morgen"},
+  {"text": "Ich fahre mit der Bus zu die Arbeit.", "mistake": "mit der Bus"},
+  {"text": "Gestern ich war im Kino mit mein Freund.", "mistake": "Gestern ich war"},
+  {"text": "Ich helfe dich gern.", "mistake": "helfe dich"}
+]
