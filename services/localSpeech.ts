@@ -60,6 +60,7 @@ function prepare(model: SpeechModel, download: boolean): Promise<void> {
     mine.onerror = (event) => fail(event.message);
   });
   ready = { model, promise };
+  send({ type: 'load', model, download });
   return promise;
 }
 
