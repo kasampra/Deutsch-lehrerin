@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 out = Path(sys.argv[1])
@@ -12,3 +13,14 @@ for number, sentence in enumerate(sentences):
         [sys.executable, "-m", "piper", "-m", "de_DE-thorsten-medium", "-f", str(out / f"{number}.wav"), "--", sentence["text"]],
         check=True,
     )
+
+# One microphone recording: silence, a correct sentence, a pause, a sentence with a mistake, silence
+recordings = {}
+for number in (0, 6):
+    with wave.open(str(out / f"{number}.wav")) as spoken:
+        parameters = spoken.getparams()
+        recordings[number] = spoken.readframes(spoken.getnframes())
+with wave.open(str(out / "lesson.wav"), "wb") as lesson:
+    lesson.setparams(parameters)
+    silence = b"\0\0" * parameters.framerate
+    lesson.writeframes(silence * 6 + recordings[0] + silence * 10 + recordings[6] + silence * 15)

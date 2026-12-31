@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { EVERYDAY_SENTENCES } from '../constants';
 import { speak } from '../utils/speak';
+import { createRecogniser } from '../services/localSpeech';
 import { GRAMMAR_DRILLS } from '../constants/grammarDrills';
 import {
   getDueCards,
@@ -88,13 +89,11 @@ const DailyPractice: React.FC = () => {
   };
 
   const practiceSpeech = (targetText: string) => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setFeedback('❌ Speech recognition does not work here. Open the app in Chrome or Edge.');
+    const recognition = createRecogniser();
+    if (!recognition) {
+      setFeedback('❌ The app cannot hear you yet. Choose a download under "Listening" first.');
       return;
     }
-
-    const recognition = new SpeechRecognition();
     recognition.lang = 'de-DE';
     setIsListening(true);
     setFeedback(null);
@@ -121,7 +120,9 @@ const DailyPractice: React.FC = () => {
     recognition.onerror = (event: any) => {
       setIsListening(false);
       setFeedback(event.error === 'not-allowed'
-        ? '❌ Microphone access is blocked. Allow it in your browser settings.'
+        ? '❌ Microphone access is blocked. Allow it in your settings.'
+        : event.error === 'local-speech'
+        ? '❌ Listening on your computer stopped working. Install it again under "Listening".'
         : '❌ Nothing was heard. Try again.');
     };
     recognition.start();

@@ -11,6 +11,7 @@ export function buildInstruction(scenario: string, strictness: TutorStrictness):
   return `${scenario}
 
 ${STRICTNESS[strictness]}
+What the learner says reaches you through speech recognition, which can mishear a word. If a word makes no sense, ask the learner to repeat it and do not correct it.
 Never invent a mistake. If a sentence is correct, do not correct it.
 When you correct a mistake, put the correction at the start of your answer in exactly this format:
 [Korrektur: "wrong text" -> "right text" | short explanation]
