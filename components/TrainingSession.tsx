@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TrainingExercise } from '../services/trainingService';
+import { speak } from '../utils/speak';
 
 interface TrainingSessionProps {
   exercises: TrainingExercise[];
@@ -18,12 +19,6 @@ const TrainingSession: React.FC<TrainingSessionProps> = ({ exercises, onComplete
     } else {
       onComplete();
     }
-  };
-
-  const speak = (text: string) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'de-DE';
-    window.speechSynthesis.speak(utterance);
   };
 
   return (

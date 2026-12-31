@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { EVERYDAY_SENTENCES } from '../constants';
+import { speak } from '../utils/speak';
 import { GRAMMAR_DRILLS } from '../constants/grammarDrills';
 import {
   getDueCards,
@@ -86,16 +87,10 @@ const DailyPractice: React.FC = () => {
     setFeedback(null);
   };
 
-  const speak = (text: string) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'de-DE';
-    window.speechSynthesis.speak(utterance);
-  };
-
   const practiceSpeech = (targetText: string) => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition not supported in this browser.");
+      setFeedback('❌ Speech recognition does not work here. Open the app in Chrome or Edge.');
       return;
     }
 

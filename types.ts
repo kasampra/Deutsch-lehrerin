@@ -1,4 +1,6 @@
 export enum ProviderType {
+  ANTHROPIC = 'ANTHROPIC',
+  OPENAI = 'OPENAI',
   GEMINI = 'GEMINI',
   OLLAMA = 'OLLAMA',
   LM_STUDIO = 'LM_STUDIO',

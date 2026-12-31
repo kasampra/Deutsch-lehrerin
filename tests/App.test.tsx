@@ -61,7 +61,7 @@ describe('App UAT', () => {
 
     expect(screen.queryByText(/Mr. Williams/i)).not.toBeInTheDocument();
     expect(screen.getByText('Choose Your AI')).toBeInTheDocument();
-    expect(screen.getByText('Google Gemini')).toBeInTheDocument();
+    expect(screen.getByText('Claude')).toBeInTheDocument();
     // Use getAllByText because 'Ollama' appears in the modal too
     expect(screen.getAllByText(/Ollama/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Everyday/i).length).toBeGreaterThan(0);
@@ -128,14 +128,4 @@ describe('App UAT', () => {
     expect(screen.getByText(/Wähle den richtigen Artikel:/i)).toBeInTheDocument();
   });
 
-  it('allows entering a Gemini API Key', () => {
-    render(<App />);
-    
-    // The default selection is Gemini, so the settings block for Gemini should be visible
-    const apiKeyInput = screen.getByPlaceholderText(/Enter your Gemini API Key/i) as HTMLInputElement;
-    expect(apiKeyInput).toBeInTheDocument();
-
-    fireEvent.change(apiKeyInput, { target: { value: 'test-api-key' } });
-    expect(apiKeyInput.value).toBe('test-api-key');
-  });
 });

@@ -43,7 +43,7 @@ const WelcomeModal: React.FC = () => {
           <div className="space-y-4 mb-10 text-left">
             <div className="flex items-start space-x-4">
               <div className="bg-black text-white w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-1">1</div>
-              <p className="text-sm text-gray-700"><strong>Choose your AI.</strong> Ollama or LM Studio runs on your computer. Gemini runs online with your key.</p>
+              <p className="text-sm text-gray-700"><strong>Choose your AI.</strong> Ollama or LM Studio runs on your computer. Claude, OpenAI and Gemini run online with your own key.</p>
             </div>
             <div className="flex items-start space-x-4">
               <div className="bg-black text-white w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-1">2</div>
@@ -63,9 +63,9 @@ const WelcomeModal: React.FC = () => {
             <div className="mb-8 p-4 bg-orange-50 border border-orange-100 rounded-2xl text-left">
               <p className="text-xs font-bold text-orange-800 uppercase mb-1">⚠️ System Warning</p>
               <p className="text-xs text-orange-700">
-                {!compatibility.stt && "Speech Recognition (STT) is not supported in this browser. "}
-                {!compatibility.tts && "Speech Synthesis (TTS) is not supported in this browser. "}
-                Please use a modern browser like Chrome or Edge for the best experience.
+                {!compatibility.stt && "The app cannot hear you here. "}
+                {!compatibility.tts && "The app cannot speak here. "}
+                For spoken lessons, open it in Chrome or Edge.
               </p>
             </div>
           )}
