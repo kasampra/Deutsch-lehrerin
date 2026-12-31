@@ -8,7 +8,6 @@ import {
   saveFlashcard,
   SRSReviewRating,
   Flashcard,
-  seedInitialCardsIfEmpty,
 } from '../services/srsService';
 
 // Umlauts stay, because "schon" and "schön" are different words.
@@ -68,7 +67,6 @@ const DailyPractice: React.FC = () => {
   const [drillStreak, setDrillStreak] = useState(0);
 
   useEffect(() => {
-    seedInitialCardsIfEmpty();
     refreshDueCards();
   }, []);
 

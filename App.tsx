@@ -18,12 +18,15 @@ import ScenarioSelector from './components/ScenarioSelector';
 import BriefkastenModal from './components/BriefkastenModal';
 import MicDiagnosticModal from './components/MicDiagnosticModal';
 import { SCENARIOS, Scenario } from './constants/scenarios';
-import { addGrammarCorrectionsFromSession } from './services/srsService';
+import { addGrammarCorrectionsFromSession, seedInitialCardsIfEmpty } from './services/srsService';
 import { generatePersonalizedTraining, TrainingExercise } from './services/trainingService';
 
 const SESSION_DURATION_SECONDS = 15 * 60; // 15 minutes
 
 const App: React.FC = () => {
+  // Before the first render, so every panel counts the same cards
+  useState(seedInitialCardsIfEmpty);
+
   const [selectedProvider, setSelectedProvider] = useState<ProviderType>(() => {
     return (localStorage.getItem('deutsch_lehrerin_provider') as ProviderType) || ProviderType.GEMINI;
   });

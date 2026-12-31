@@ -101,7 +101,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
               disabled={disabled}
               onClick={() => onSelect(provider.id)}
               className={`
-                relative flex flex-col items-center p-4 rounded-2xl border-2 transition-all text-left w-full h-full
+                relative flex flex-col items-center p-4 pb-6 rounded-2xl border-2 transition-all text-left w-full h-full
                 ${selected === provider.id 
                   ? 'border-black bg-gray-50' 
                   : 'border-gray-100 hover:border-gray-200 bg-white'}
@@ -132,7 +132,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
             {provider.testable && !disabled && (
               <button
                 onClick={(e) => { e.stopPropagation(); testConnection(provider.id); }}
-                className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white border border-gray-200 text-[9px] px-2 py-0.5 rounded-full shadow-sm hover:bg-gray-50 font-bold text-gray-400 group-hover:text-black transition-colors"
+                className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-white border border-gray-200 whitespace-nowrap text-[9px] px-2 py-0.5 rounded-full shadow-sm hover:bg-gray-50 font-bold text-gray-400 group-hover:text-black transition-colors"
               >
                 {testing === provider.id ? 'Testing...' : 'Test Connection'}
               </button>
