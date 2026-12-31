@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { OllamaProvider, LMStudioProvider } from '../services/aiProvider';
-import { Language } from '../types';
 
 describe('AI Providers', () => {
   it('OllamaProvider should format chat request correctly', async () => {

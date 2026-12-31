@@ -33,27 +33,31 @@ const WelcomeModal: React.FC = () => {
           </div>
           
           <h2 className="text-3xl font-black text-gray-900 mb-4 tracking-tight">
-            Welcome to Your Sovereign Teacher
+            Willkommen!
           </h2>
           
           <p className="text-gray-600 mb-8 leading-relaxed">
-            Congratulations on taking control of your learning. **Deutsch-lehrerin** is designed to keep your data private by running the AI "brain" locally on your machine.
+            Practise German with an AI teacher. Your lessons, flashcards and progress are stored on this device.
           </p>
 
           <div className="space-y-4 mb-10 text-left">
             <div className="flex items-start space-x-4">
               <div className="bg-black text-white w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-1">1</div>
-              <p className="text-sm text-gray-700"><strong>Install Ollama</strong> to provide the local AI engine.</p>
+              <p className="text-sm text-gray-700"><strong>Choose your AI.</strong> Ollama or LM Studio runs on your computer. Gemini runs online with your key.</p>
             </div>
             <div className="flex items-start space-x-4">
               <div className="bg-black text-white w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-1">2</div>
-              <p className="text-sm text-gray-700"><strong>Choose your Brain</strong> in the settings below (Ollama or LM Studio).</p>
+              <p className="text-sm text-gray-700"><strong>Pick a situation,</strong> such as the Bürgeramt or a job interview.</p>
             </div>
             <div className="flex items-start space-x-4">
               <div className="bg-black text-white w-6 h-6 rounded-full flex items-center justify-center text-xs flex-shrink-0 mt-1">3</div>
-              <p className="text-sm text-gray-700"><strong>Start Speaking</strong> and get real-time grammar corrections.</p>
+              <p className="text-sm text-gray-700"><strong>Start speaking.</strong> Your mistakes become flashcards.</p>
             </div>
           </div>
+
+          <p className="mb-8 p-4 bg-gray-50 border border-gray-100 rounded-2xl text-left text-xs text-gray-600">
+            <strong>Your voice:</strong> your browser turns speech into text, and most browsers send the audio to an online service to do that. This applies with Ollama and LM Studio too. Speech recognition on your own computer is planned.
+          </p>
 
           {(!compatibility.stt || !compatibility.tts) && (
             <div className="mb-8 p-4 bg-orange-50 border border-orange-100 rounded-2xl text-left">
@@ -72,10 +76,6 @@ const WelcomeModal: React.FC = () => {
           >
             Let's Get Started
           </button>
-          
-          <p className="mt-6 text-[10px] text-gray-400 uppercase tracking-widest font-bold">
-            Sovereign by Design • No Cloud Monitoring
-          </p>
         </div>
       </div>
     </div>

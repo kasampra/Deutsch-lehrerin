@@ -56,12 +56,12 @@ describe('App UAT', () => {
     }) as any;
   });
 
-  it('renders correctly and shows language and provider selectors', () => {
+  it('renders the scenario and AI choices, without an English mode', () => {
     render(<App />);
 
-    expect(screen.getByText(/Choose Your Language/i)).toBeInTheDocument();
-    expect(screen.getByText(/Choose Your AI Brain/i)).toBeInTheDocument();
-    expect(screen.getByText(/Google Gemini/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Mr. Williams/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Choose Your AI')).toBeInTheDocument();
+    expect(screen.getByText('Google Gemini')).toBeInTheDocument();
     // Use getAllByText because 'Ollama' appears in the modal too
     expect(screen.getAllByText(/Ollama/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Everyday/i).length).toBeGreaterThan(0);

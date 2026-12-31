@@ -1,5 +1,6 @@
 import { GoogleGenAI, LiveServerMessage, Modality } from "@google/genai";
 import { ConnectionState, TranscriptionItem } from "../types";
+import { GEMINI_LIVE_MODEL } from "./aiProvider";
 import { createPcmBlob, decodeAudioData, base64ToUint8Array } from "../utils/audioUtils";
 
 // Audio configuration
@@ -16,11 +17,12 @@ export class LiveClient {
   private inputAudioContext: AudioContext | null = null;
   private outputAudioContext: AudioContext | null = null;
   private inputSource: MediaStreamAudioSourceNode | null = null;
+  private micStream: MediaStream | null = null;
   private processor: ScriptProcessorNode | null = null;
   private outputNode: GainNode | null = null;
   
   // State Callbacks
-  private onStateChange: (state: ConnectionState) => void;
+  private onStateChange: (state: ConnectionState, errorMessage?: string) => void;
   private onTranscription: (item: TranscriptionItem) => void;
   private onAudioLevel: (level: number, source: 'user' | 'ai') => void;
 
@@ -35,7 +37,6 @@ export class LiveClient {
   constructor(
     apiKey: string, 
     private systemInstruction: string,
-    private tutorStrictness: string,
     private voiceName: string,
     callbacks: {
       onStateChange: (state: ConnectionState, errorMessage?: string) => void;
@@ -48,19 +49,6 @@ export class LiveClient {
     this.onTranscription = callbacks.onTranscription;
     this.onAudioLevel = callbacks.onAudioLevel;
 
-    const strictnessNote = `\nTutor Strictness: ${this.tutorStrictness}. 
-      ${this.tutorStrictness === 'GENTLE' ? 'Only correct major errors that break communication.' : ''}
-      ${this.tutorStrictness === 'BALANCED' ? 'Correct significant grammar and vocabulary errors.' : ''}
-      ${this.tutorStrictness === 'STRICT' ? 'Correct every single grammatical, gender, or case error meticulously.' : ''}
-    `;
-    const correctionFormattingInstruction = `
-    Whenever you correct a grammatical mistake, you MUST put the correction in this exact format at the beginning of your response:
-    [Korrektur: "incorrect text" -> "correct text" | explanation of the rule]
-    For example:
-    "[Korrektur: 'Ich habe ein Auto gekaufte' -> 'Ich habe ein Auto gekauft' | 'gekauft' is the regular past participle of 'kaufen'] Ja, das ist ein schönes Auto!"
-    Keep explanations short and clear in German (with English translation in brackets if it is a complex rule).
-    `;
-    this.systemInstruction += strictnessNote + correctionFormattingInstruction;
   }
 
   public async connect() {
@@ -79,9 +67,10 @@ export class LiveClient {
 
       // Get Microphone Stream
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.micStream = stream;
       
       this.sessionPromise = this.ai.live.connect({
-        model: 'gemini-2.5-flash-native-audio-preview-09-2025',
+        model: GEMINI_LIVE_MODEL,
         config: {
           responseModalities: [Modality.AUDIO],
           systemInstruction: this.systemInstruction,
@@ -98,39 +87,34 @@ export class LiveClient {
           onclose: this.handleClose.bind(this),
         },
       });
-
+      await this.sessionPromise;
     } catch (error) {
       console.error("Connection failed:", error);
-      this.updateState(ConnectionState.ERROR);
+      const blocked = (error as DOMException)?.name === 'NotAllowedError';
+      this.fail(blocked
+        ? 'Microphone access is blocked. Allow it in your browser settings, then try again.'
+        : 'Could not connect to Gemini. Check your API key and internet connection.');
     }
   }
 
   public async disconnect() {
-    if (this.sessionPromise) {
-      // There isn't a direct "close" method on the promise, 
-      // but usually the session object returned has one.
-      // However, the SDK structure in the prompt implies we might not hold the session object directly 
-      // outside the callbacks easily without caching it.
-      // For this implementation, we rely on closing the audio contexts and stopping tracks
-      // which effectively ends the client side. The server will timeout or close.
-      // Ideally, if we stored the 'session' from the promise resolution, we would call session.close().
-      const session = await this.sessionPromise;
-      // Note: The prompt doesn't explicitly show session.close(), but standard WebSocket practice implies it.
-      // If the SDK doesn't expose it on the session object, we just clean up locally.
-      // Assuming session object has a close or we just close contexts.
-      // Re-reading prompt: "When the conversation is finished, use `session.close()`"
-      if (session && typeof session.close === 'function') {
-        session.close();
-      }
-    }
-
+    const session = await this.sessionPromise?.catch(() => null);
+    this.sessionPromise = null;
+    session?.close();
     this.stopAudio();
     this.updateState(ConnectionState.DISCONNECTED);
   }
 
-  private updateState(state: ConnectionState) {
+  /** Ends the session but keeps the message on screen until the learner closes it. */
+  private fail(message: string) {
+    this.sessionPromise = null;
+    this.stopAudio();
+    this.updateState(ConnectionState.ERROR, message);
+  }
+
+  private updateState(state: ConnectionState, message?: string) {
     this.connectionState = state;
-    this.onStateChange(state);
+    this.onStateChange(state, message);
   }
 
   private handleOpen(stream: MediaStream) {
@@ -156,9 +140,9 @@ export class LiveClient {
       const pcmBlob = createPcmBlob(inputData);
       
       if (this.sessionPromise) {
-        this.sessionPromise.then((session) => {
-          session.sendRealtimeInput({ media: pcmBlob });
-        });
+        this.sessionPromise
+          .then((session) => session.sendRealtimeInput({ audio: pcmBlob }))
+          .catch(() => undefined); // connect() reports the failure
       }
     };
 
@@ -171,8 +155,9 @@ export class LiveClient {
     this.handleTranscription(message);
 
     // 2. Handle Audio Output
-    const base64Audio = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
-    if (base64Audio && this.outputAudioContext && this.outputNode) {
+    for (const part of message.serverContent?.modelTurn?.parts ?? []) {
+        const base64Audio = part.inlineData?.data;
+        if (!base64Audio || !this.outputAudioContext || !this.outputNode) continue;
         const audioBuffer = await decodeAudioData(
             base64ToUint8Array(base64Audio),
             this.outputAudioContext,
@@ -258,16 +243,19 @@ export class LiveClient {
 
   private handleError(e: ErrorEvent) {
     console.error("Session Error", e);
-    this.updateState(ConnectionState.ERROR);
+    this.fail('The connection to Gemini was lost. Check your internet connection and try again.');
   }
 
   private handleClose(e: CloseEvent) {
-    console.log("Session Closed", e);
-    this.updateState(ConnectionState.DISCONNECTED);
-    this.stopAudio();
+    // disconnect() and fail() have already set the final state.
+    if (this.connectionState !== ConnectionState.CONNECTED || !this.sessionPromise) return;
+    console.log("Session closed by Gemini", e.reason);
+    this.fail('Gemini ended the session. Start again to continue.');
   }
 
   private stopAudio() {
+    this.micStream?.getTracks().forEach((track) => track.stop());
+    this.micStream = null;
     if (this.processor) {
         this.processor.disconnect();
         this.processor = null;

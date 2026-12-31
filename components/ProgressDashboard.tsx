@@ -12,26 +12,6 @@ const ProgressDashboard: React.FC = () => {
 
   const totalSessions = progress.sessions.length;
   const totalDuration = progress.sessions.reduce((acc, s) => acc + s.duration, 0);
-  const totalSentences = progress.sessions.reduce((acc, s) => acc + s.sentenceCount, 0);
-
-  // Calculate average scores if feedback exists
-  const feedbackSessions = progress.sessions.filter(s => s.feedback);
-  const avgGrammar = feedbackSessions.length > 0
-    ? (feedbackSessions.reduce((acc, s) => acc + (s.feedback?.grammar.score || 0), 0) / feedbackSessions.length).toFixed(1)
-    : null;
-  const avgVocab = feedbackSessions.length > 0
-    ? (feedbackSessions.reduce((acc, s) => acc + (s.feedback?.vocabulary.score || 0), 0) / feedbackSessions.length).toFixed(1)
-    : null;
-
-  // Estimate CEFR level based on average score & session count
-  const getEstimatedLevel = () => {
-    if (totalSessions < 3) return 'A1 (Beginner)';
-    const avg = Number(avgGrammar || 5);
-    if (avg >= 8.5) return 'B2 (Independent)';
-    if (avg >= 7.0) return 'B1 (Intermediate)';
-    if (avg >= 5.0) return 'A2 (Elementary)';
-    return 'A1 (Beginner)';
-  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -53,9 +33,6 @@ const ProgressDashboard: React.FC = () => {
           <h2 className="text-lg font-bold text-gray-900">Your Progress Vault</h2>
           <p className="text-xs text-gray-400">Continuous mastery across speaking & grammar</p>
         </div>
-        <span className="text-[10px] font-extrabold px-2.5 py-1 bg-black text-white rounded-full">
-          {getEstimatedLevel()}
-        </span>
       </div>
       
       {/* Primary Metrics Grid */}
@@ -97,7 +74,7 @@ const ProgressDashboard: React.FC = () => {
             <div key={i} className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0">
               <div>
                 <p className="text-xs font-bold text-gray-800">{new Date(session.timestamp).toLocaleDateString()}</p>
-                <p className="text-[10px] text-gray-400">{session.language} • {Math.round(session.duration)}s • {session.sentenceCount} turns</p>
+                <p className="text-[10px] text-gray-400">{Math.round(session.duration)}s • {session.sentenceCount} turns</p>
               </div>
               {session.feedback && (
                 <div className="flex space-x-1.5">

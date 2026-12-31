@@ -11,21 +11,14 @@ import {
   seedInitialCardsIfEmpty,
 } from '../services/srsService';
 
+// Umlauts stay, because "schon" and "schön" are different words.
 function normalizeText(text: string): string {
   return text
     .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/ß/g, "ss")
-    .replace(/ae/g, "a")
-    .replace(/oe/g, "o")
-    .replace(/ue/g, "u")
-    .replace(/ä/g, "a")
-    .replace(/ö/g, "o")
-    .replace(/ü/g, "u");
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function levenshteinDistance(a: string, b: string): number {
@@ -123,16 +116,21 @@ const DailyPractice: React.FC = () => {
       const similarity = maxLength === 0 ? 1 : 1 - distance / maxLength;
 
       if (normTranscript === normTarget) {
-        setFeedback("✅ Perfect pronunciation!");
+        setFeedback("✅ Every word was understood.");
       } else if (similarity >= 0.8) {
-        setFeedback(`✅ Great job! (Similarity: ${Math.round(similarity * 100)}%)`);
+        setFeedback(`✅ Nearly! The computer heard: "${transcript}"`);
       } else {
-        setFeedback(`❌ You said: "${transcript}". Try again!`);
+        setFeedback(`❌ The computer heard: "${transcript}". Try again!`);
       }
     };
 
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = (event: any) => {
+      setIsListening(false);
+      setFeedback(event.error === 'not-allowed'
+        ? '❌ Microphone access is blocked. Allow it in your browser settings.'
+        : '❌ Nothing was heard. Try again.');
+    };
     recognition.start();
   };
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AIProvider } from '../services/aiProvider';
+import { explainLetter, LetterExplanation } from '../services/letterService';
 
 interface BriefkastenModalProps {
   isOpen: boolean;
@@ -65,67 +66,35 @@ const BriefkastenModal: React.FC<BriefkastenModalProps> = ({
   const [selectedPreset, setSelectedPreset] = useState<LetterPreset>(PRESET_LETTERS[0]);
   const [letterContent, setLetterContent] = useState<string>(PRESET_LETTERS[0].fullText);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysis, setAnalysis] = useState<{
-    summaryDe: string;
-    summaryEn: string;
-    actionRequired: string;
-    deadline: string;
-  } | null>(null);
+  const [analysis, setAnalysis] = useState<LetterExplanation | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  // An explanation must never stay on screen next to a different letter
+  const clearResult = () => {
+    setAnalysis(null);
+    setProblem(null);
+  };
 
   const handleSelectPreset = (preset: LetterPreset) => {
     setSelectedPreset(preset);
     setLetterContent(preset.fullText);
-    setAnalysis(null);
+    clearResult();
   };
 
   const analyzeLetter = async () => {
-    if (!letterContent.trim()) return;
+    clearResult();
+    if (!aiProvider) {
+      setProblem('No AI is connected, so this letter cannot be explained. Close this window and choose your AI first.');
+      return;
+    }
     setIsAnalyzing(true);
-    setAnalysis(null);
-
-    const systemInstruction = `You are an expert advisor helping foreigners understand official German letters and bureaucratic mail (Beamtendeutsch).
-Analyze the provided German letter and respond strictly with a valid JSON object with the following fields:
-{
-  "summaryDe": "1-2 sentence clear, simple German summary of what this letter is about",
-  "summaryEn": "1-2 sentence plain English explanation",
-  "actionRequired": "Concrete step the recipient must take (e.g. Reply within 4 weeks, Pay 342€, or Just file for records)",
-  "deadline": "Deadline if specified in letter, or 'Keine Frist' if none"
-}`;
-
     try {
-      if (aiProvider) {
-        const raw = await aiProvider.chat(letterContent, systemInstruction, []);
-        const jsonMatch = raw.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          setAnalysis(parsed);
-        } else {
-          setAnalysis({
-            summaryDe: 'Das Dokument ist ein offizielles Schreiben.',
-            summaryEn: 'The document is official correspondence requiring your review.',
-            actionRequired: 'Bitte prüfen Sie Fristen und Zahlungsaufforderungen.',
-            deadline: 'Siehe Brieftext',
-          });
-        }
-      } else {
-        // Fallback simulation when offline/no provider
-        setAnalysis({
-          summaryDe: 'Der Brief fordert Sie auf, Ihren Wohnstatus für den Rundfunkbeitrag oder Unterlagen zu bestätigen.',
-          summaryEn: 'This letter asks you to clarify your residency status or payment obligation.',
-          actionRequired: 'Antwortbogen ausfüllen oder Nachzahlung überweisen.',
-          deadline: 'Innerhalb von 4 Wochen',
-        });
-      }
+      setAnalysis(await explainLetter(aiProvider, letterContent));
     } catch (e) {
       console.error('Failed to analyze letter:', e);
-      setAnalysis({
-        summaryDe: 'Konnte nicht analysiert werden. Bitte prüfen Sie den Text manuell.',
-        summaryEn: 'Analysis failed. Please check the text manually.',
-        actionRequired: 'Manuelle Überprüfung empfohlen',
-        deadline: 'Unbekannt',
-      });
+      setProblem('The AI could not explain this letter. Check that it is running, then try again. Do not wait if the letter may have a deadline.');
     } finally {
       setIsAnalyzing(false);
     }
@@ -169,6 +138,7 @@ Analyze the provided German letter and respond strictly with a valid JSON object
               {PRESET_LETTERS.map(preset => (
                 <button
                   key={preset.id}
+                  disabled={isAnalyzing}
                   onClick={() => handleSelectPreset(preset)}
                   className={`p-2.5 rounded-xl text-left border transition-all text-xs ${
                     selectedPreset.id === preset.id
@@ -194,7 +164,9 @@ Analyze the provided German letter and respond strictly with a valid JSON object
             <textarea
               rows={6}
               value={letterContent}
-              onChange={e => setLetterContent(e.target.value)}
+              disabled={isAnalyzing}
+              aria-label="German letter text"
+              onChange={e => { setLetterContent(e.target.value); clearResult(); }}
               placeholder="Paste German letter or document text here..."
               className="w-full text-xs font-mono p-3 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-black leading-relaxed"
             />
@@ -221,6 +193,10 @@ Analyze the provided German letter and respond strictly with a valid JSON object
             </button>
           </div>
 
+          {problem && (
+            <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl p-4">{problem}</p>
+          )}
+
           {/* Analysis Results */}
           {analysis && (
             <div className="bg-blue-50/60 border border-blue-200/60 rounded-2xl p-5 space-y-4 animate-in fade-in slide-in-from-top-2 duration-300">
@@ -229,7 +205,7 @@ Analyze the provided German letter and respond strictly with a valid JSON object
                   <span>💡</span> Plain Language Summary
                 </span>
                 <span className="text-[10px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">
-                  Frist: {analysis.deadline}
+                  Frist: {analysis.deadline ?? 'none found'}
                 </span>
               </div>
 
@@ -250,6 +226,22 @@ Analyze the provided German letter and respond strictly with a valid JSON object
                   <p className="font-bold text-gray-900">What You Must Do:</p>
                   <p className="text-gray-700 mt-0.5">{analysis.actionRequired}</p>
                 </div>
+              </div>
+
+              <div className="bg-white p-3.5 rounded-xl border border-blue-100 text-xs">
+                <p className="font-bold text-gray-900">Check the deadline yourself:</p>
+                {analysis.deadlineConfirmed ? (
+                  <p className="text-gray-700 mt-0.5">The letter says: „{analysis.deadlineQuote}“</p>
+                ) : (
+                  <p className="text-red-700 mt-0.5">
+                    {analysis.deadline
+                      ? 'The AI named a deadline, but it could not be matched to a sentence in the letter. Do not rely on it.'
+                      : 'The AI found no deadline. It can miss one, so read the letter for dates.'}
+                  </p>
+                )}
+                <p className="text-gray-500 mt-2">
+                  AI can be wrong. For important letters, ask the sender or an advice centre (Beratungsstelle).
+                </p>
               </div>
 
               {/* Call Simulator Button */}

@@ -11,6 +11,15 @@ export function sanitizeTTS(text: string): string {
   return cleaned.replace(/[*#_`]/g, '').trim();
 }
 
+const STOP_COMMANDS = ['stop', 'stopp', 'ende', 'ich bin fertig', 'tschüss', 'auf wiedersehen'];
+
+/** True only when the whole utterance is a goodbye, so "Der Bus stoppt hier" is not. */
+export function isStopCommand(text: string): boolean {
+  const spoken = text.toLowerCase().replace(/[.,!?]/g, '').replace(/\s+/g, ' ').trim();
+  const withoutOpener = spoken.replace(/^((okay|ok|gut|so|danke|vielen dank) )+/, '');
+  return STOP_COMMANDS.includes(withoutOpener);
+}
+
 export class LocalLiveClient {
   private recognition: any | null = null;
   private synthesis: SpeechSynthesis = window.speechSynthesis;
@@ -21,40 +30,22 @@ export class LocalLiveClient {
   constructor(
     private provider: AIProvider,
     private systemInstruction: string,
-    private tutorStrictness: string,
-    private languageCode: string, // e.g., 'GERMAN'
-    private voiceName: string,
     private callbacks: {
       onStateChange: (state: ConnectionState, errorMessage?: string) => void;
       onTranscription: (item: TranscriptionItem) => void;
       onAudioLevel: (level: number, source: 'user' | 'ai') => void;
+      /** The AI gave no answer. The session stays open so the learner can retry. */
+      onAIProblem?: () => void;
       onAutoStop?: () => void;
     }
   ) {
-    // Modify system instruction based on strictness
-    const strictnessNote = `\nTutor Strictness: ${this.tutorStrictness}. 
-      ${this.tutorStrictness === 'GENTLE' ? 'Only correct major errors that break communication.' : ''}
-      ${this.tutorStrictness === 'BALANCED' ? 'Correct significant grammar and vocabulary errors.' : ''}
-      ${this.tutorStrictness === 'STRICT' ? 'Correct every single grammatical, gender, or case error meticulously.' : ''}
-    `;
-    
-    const correctionFormattingInstruction = `
-    Whenever you correct a grammatical mistake, you MUST put the correction in this exact format at the beginning of your response:
-    [Korrektur: "incorrect text" -> "correct text" | explanation of the rule]
-    For example:
-    "[Korrektur: 'Ich habe ein Auto gekaufte' -> 'Ich habe ein Auto gekauft' | 'gekauft' is the regular past participle of 'kaufen'] Ja, das ist ein schönes Auto!"
-    Keep explanations short and clear in German (with English translation in brackets if it is a complex rule).
-    `;
-    
-    this.systemInstruction += strictnessNote + correctionFormattingInstruction;
-
     // Initialize Web Speech Recognition
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
       this.recognition = new SpeechRecognition();
       this.recognition.continuous = true;
       this.recognition.interimResults = true;
-      this.recognition.lang = this.languageCode === 'GERMAN' ? 'de-DE' : 'en-US';
+      this.recognition.lang = 'de-DE';
 
       this.recognition.onresult = (event: any) => {
         // Echo suppression: Ignore mic buffer while AI speech synthesis is playing
@@ -96,7 +87,7 @@ export class LocalLiveClient {
 
       this.recognition.onerror = (event: any) => {
         console.error('Speech recognition error', event.error);
-        if (event.error === 'no-speech') return;
+        if (event.error === 'no-speech' || event.error === 'aborted') return;
 
         let msg = 'An unexpected speech recognition error occurred.';
         if (event.error === 'not-allowed') {
@@ -111,15 +102,14 @@ export class LocalLiveClient {
           msg = `Speech recognition error: ${event.error}`;
         }
         
-        this.callbacks.onStateChange(ConnectionState.ERROR, msg);
+        this.fail(msg);
       };
     }
   }
 
   public async connect() {
     if (!this.recognition) {
-      alert("Speech Recognition not supported in this browser.");
-      this.callbacks.onStateChange(ConnectionState.ERROR);
+      this.fail('This browser does not support speech recognition. Use a current version of Chrome or Edge.');
       return;
     }
 
@@ -128,12 +118,22 @@ export class LocalLiveClient {
     this.recognition.start();
     
     // Initial greeting
-    const greeting = this.languageCode === 'GERMAN' 
-      ? "Hallo! Ich bin bereit. Wie kann ich dir heute beim Deutschlernen helfen?" 
-      : "Hello! I am ready. How can I help you with your English today?";
+    const greeting = "Hallo! Ich bin bereit. Wie kann ich dir heute beim Deutschlernen helfen?";
     
     this.conversationHistory = [{ role: 'assistant', content: greeting }];
     this.handleAISpeech(greeting);
+  }
+
+  /** Stops listening for good, so a blocked microphone is not asked for again and again. */
+  private fail(message: string) {
+    this.isConnected = false;
+    try {
+      this.recognition?.stop();
+    } catch (e) {
+      // Already stopped
+    }
+    this.synthesis.cancel();
+    this.callbacks.onStateChange(ConnectionState.ERROR, message);
   }
 
   public async disconnect() {
@@ -158,11 +158,8 @@ export class LocalLiveClient {
       timestamp: Date.now()
     });
 
-    // Check for "STOP" or "DONE" commands
-    const lowerText = text.toLowerCase();
-    const stopWords = ["stop", "i am done", "ich bin fertig", "auf wiedersehen", "goodbye", "end session"];
-    if (stopWords.some(word => lowerText.includes(word))) {
-      this.handleAISpeech(this.languageCode === 'GERMAN' ? "Auf Wiedersehen! Ich erstelle jetzt deinen Bericht." : "Goodbye! I am generating your report now.");
+    if (isStopCommand(text)) {
+      this.handleAISpeech("Auf Wiedersehen! Ich erstelle jetzt deinen Bericht.");
       // Give it a moment to speak then disconnect
       setTimeout(() => {
         if (this.isConnected) {
@@ -178,14 +175,12 @@ export class LocalLiveClient {
 
     // Get response from Local LLM
     try {
-      // In a real implementation, we'd add generateChatResponse to AIProvider
-      // For now, let's use a simplified chat logic or wait for feedback
-      // Since this is a specialized tutor, we'll implement a simple chat method in LocalLiveClient for now
       const responseText = await this.getLLMResponse(text);
       
-      this.handleAISpeech(responseText);
+      if (this.isConnected) this.handleAISpeech(responseText);
     } catch (error) {
       console.error("LLM Error:", error);
+      if (this.isConnected) this.callbacks.onAIProblem?.();
     }
   }
 
@@ -206,7 +201,7 @@ export class LocalLiveClient {
 
     const spokenText = sanitizeTTS(text);
     const utterance = new SpeechSynthesisUtterance(spokenText);
-    utterance.lang = this.languageCode === 'GERMAN' ? 'de-DE' : 'en-US';
+    utterance.lang = 'de-DE';
     
     utterance.onstart = () => {
       this.isAISpeaking = true;

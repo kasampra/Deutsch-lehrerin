@@ -35,7 +35,7 @@ export const GRAMMAR_DRILLS: GrammarDrillItem[] = [
     wordOrSentence: '___ Wohnung (apartment)',
     options: ['der', 'die', 'das'],
     correctAnswer: 'die',
-    explanation: 'Nomen mit der Endung -ung sind immer Femininum (die Wohnung).',
+    explanation: 'Nomen mit der Nachsilbe -ung sind Femininum (die Wohnung).',
   },
   {
     id: 'art-4',

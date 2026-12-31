@@ -1,4 +1,4 @@
-import { FeedbackReport, Language } from "../types";
+import { FeedbackReport } from "../types";
 import { AIProvider } from "./aiProvider";
 
 export interface TrainingExercise {
@@ -9,11 +9,10 @@ export interface TrainingExercise {
 
 export async function generatePersonalizedTraining(
   provider: AIProvider,
-  report: FeedbackReport,
-  language: Language
+  report: FeedbackReport
 ): Promise<TrainingExercise[]> {
   const prompt = `
-    Based on the following language learning feedback, generate 5 targeted practice exercises.
+    Based on the following feedback for a learner of German, write 5 correct German practice sentences.
     
     FEEDBACK SUMMARY:
     ${report.generalSummary}
@@ -32,7 +31,10 @@ export async function generatePersonalizedTraining(
     // Simple extraction of JSON if the LLM adds markdown
     const jsonMatch = response.match(/\[[\s\S]*\]/);
     const jsonStr = jsonMatch ? jsonMatch[0] : response;
-    return JSON.parse(jsonStr) as TrainingExercise[];
+    const parsed: unknown = JSON.parse(jsonStr);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((e): e is TrainingExercise =>
+      typeof e?.german === "string" && typeof e?.english === "string" && typeof e?.focus === "string");
   } catch (error) {
     console.error("Failed to generate training:", error);
     return [];

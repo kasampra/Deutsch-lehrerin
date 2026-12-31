@@ -54,7 +54,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
         const res = await fetch('http://localhost:11434/api/tags');
         if (res.ok) {
           const data = await res.json();
-          const list = data.models.map((m: any) => m.name);
+          const list = (data.models ?? []).map((m: any) => m.name);
           setModels(list);
           if (list.length > 0 && !list.includes(selectedModel)) {
             // Autoselect a good default
@@ -66,7 +66,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
         const res = await fetch('http://localhost:1234/v1/models');
         if (res.ok) {
           const data = await res.json();
-          const list = data.data.map((m: any) => m.id);
+          const list = (data.data ?? []).map((m: any) => m.id);
           setModels(list);
           if (list.length > 0 && !list.includes(selectedModel)) {
             setSelectedModel(list[0]);
@@ -87,9 +87,9 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
   }, [selected]);
 
   const providers = [
-    { id: ProviderType.GEMINI, name: 'Google Gemini', icon: '☁️', description: 'Cloud-based, high performance' },
-    { id: ProviderType.OLLAMA, name: 'Ollama', icon: '🦙', description: 'Local, sovereign AI', testable: true },
-    { id: ProviderType.LM_STUDIO, name: 'LM Studio', icon: '💻', description: 'Local GUI engine', testable: true },
+    { id: ProviderType.GEMINI, name: 'Google Gemini', icon: '☁️', description: 'Online, needs your key' },
+    { id: ProviderType.OLLAMA, name: 'Ollama', icon: '🦙', description: 'Runs on your computer', testable: true },
+    { id: ProviderType.LM_STUDIO, name: 'LM Studio', icon: '💻', description: 'Runs on your computer', testable: true },
   ];
 
   return (
@@ -164,7 +164,7 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
               className="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-black/10 focus:border-black font-mono transition-all"
             />
             <p className="text-[10px] text-gray-400 leading-tight">
-              Leave empty if set in the environment variables. The key is saved locally in your browser/app.
+              The key is stored unencrypted on this device. Do not enter it on a shared computer. What you say is sent to Google.
             </p>
           </div>
         ) : (

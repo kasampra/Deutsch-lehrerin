@@ -137,6 +137,7 @@ export const importSovereignData = (
     let newCards = 0;
     if (parsed.flashcards && Array.isArray(parsed.flashcards)) {
       for (const card of parsed.flashcards) {
+        if (typeof card?.front !== 'string' || typeof card?.back !== 'string' || !Number.isFinite(card?.dueDate)) continue;
         const exists = currentCards.some(
           c => c.front.toLowerCase() === card.front.toLowerCase() &&
                c.back.toLowerCase() === card.back.toLowerCase()

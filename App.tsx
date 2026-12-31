@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ConnectionState, TranscriptionItem, FeedbackReport, Language, LanguageConfig, ProviderType, TutorStrictness } from './types';
+import { ConnectionState, TranscriptionItem, FeedbackReport, ProviderType, TutorStrictness } from './types';
 import { LiveClient } from './services/liveClient';
 import { LocalLiveClient } from './services/localLiveClient';
 import { AIProvider, GeminiProvider, OllamaProvider, LMStudioProvider } from './services/aiProvider';
-import { generateFeedback } from './services/feedbackService';
 import { saveSession } from './utils/progressUtils';
-import { GERMAN_SYSTEM_INSTRUCTION, GERMAN_VOICE_NAME, ENGLISH_SYSTEM_INSTRUCTION, ENGLISH_VOICE_NAME } from './constants';
+import { buildInstruction } from './services/teacherPrompt';
+import { TEACHER } from './constants';
 import Visualizer from './components/Visualizer';
 import Transcript from './components/Transcript';
 import FeedbackReportView from './components/FeedbackReport';
-import LanguageSelector from './components/LanguageSelector';
 import ProviderSelector from './components/ProviderSelector';
 import DailyPractice from './components/DailyPractice';
 import ProgressDashboard from './components/ProgressDashboard';
@@ -24,31 +23,7 @@ import { generatePersonalizedTraining, TrainingExercise } from './services/train
 
 const SESSION_DURATION_SECONDS = 15 * 60; // 15 minutes
 
-const LANGUAGE_CONFIGS: Record<Language, LanguageConfig> = {
-  [Language.GERMAN]: {
-    code: Language.GERMAN,
-    name: 'German',
-    flag: '🇩🇪',
-    teacherName: 'Frau Müller',
-    systemInstruction: GERMAN_SYSTEM_INSTRUCTION,
-    voiceName: GERMAN_VOICE_NAME,
-    primaryColor: '#EF4444',
-    secondaryColor: '#FBBF24',
-  },
-  [Language.ENGLISH]: {
-    code: Language.ENGLISH,
-    name: 'English',
-    flag: '🇬🇧',
-    teacherName: 'Mr. Williams',
-    systemInstruction: ENGLISH_SYSTEM_INSTRUCTION,
-    voiceName: ENGLISH_VOICE_NAME,
-    primaryColor: '#3B82F6',
-    secondaryColor: '#8B5CF6',
-  },
-};
-
 const App: React.FC = () => {
-  const [selectedLanguage, setSelectedLanguage] = useState<LanguageConfig>(LANGUAGE_CONFIGS[Language.GERMAN]);
   const [selectedProvider, setSelectedProvider] = useState<ProviderType>(() => {
     return (localStorage.getItem('deutsch_lehrerin_provider') as ProviderType) || ProviderType.GEMINI;
   });
@@ -68,7 +43,8 @@ const App: React.FC = () => {
   const [userVolume, setUserVolume] = useState(0);
   const [aiVolume, setAiVolume] = useState(0);
   const [timeLeft, setTimeLeft] = useState(SESSION_DURATION_SECONDS);
-  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const isTimerRunning = connectionState === ConnectionState.CONNECTED;
+  const [notice, setNotice] = useState<string | null>(null);
   
   // Scenario, Briefkasten & Mic State
   const [selectedScenario, setSelectedScenario] = useState<Scenario>(SCENARIOS[0]);
@@ -80,7 +56,8 @@ const App: React.FC = () => {
   // Feedback State
   const [isGeneratingFeedback, setIsGeneratingFeedback] = useState(false);
   const [feedbackReport, setFeedbackReport] = useState<FeedbackReport | null>(null);
-  const [trainingExercises, setTrainingExercises] = useState<TrainingExercise[] | null>(null);
+  const [trainingExercises, setTrainingExercises] = useState<TrainingExercise[]>([]);
+  const [isTraining, setIsTraining] = useState(false);
 
   const liveClientRef = useRef<LiveClient | LocalLiveClient | null>(null);
   const aiProviderRef = useRef<AIProvider | null>(null);
@@ -114,60 +91,60 @@ const App: React.FC = () => {
     timeLeftRef.current = timeLeft;
   }, [timeLeft]);
 
+  const aiHelp =
+    selectedProvider === ProviderType.OLLAMA
+      ? `Check that Ollama is running and the model "${selectedModel}" is installed.`
+      : selectedProvider === ProviderType.LM_STUDIO
+      ? `Check that the LM Studio server is running and the model "${selectedModel}" is loaded.`
+      : 'Check your Gemini API key and internet connection.';
+
   // Define handleStop first so it can be referenced in useEffect
   const handleStop = async () => {
     if (!liveClientRef.current) return;
     await liveClientRef.current.disconnect();
-    setIsTimerRunning(false);
+    setNotice(null);
     setUserVolume(0);
     setAiVolume(0);
 
-    const duration = SESSION_DURATION_SECONDS - timeLeftRef.current;
     const currentTranscripts = transcriptsRef.current;
+    addGrammarCorrectionsFromSession(currentTranscripts);
 
-    // Automatically extract grammar mistakes from conversation and save to SRS review deck
-    if (currentTranscripts.length > 0) {
-      addGrammarCorrectionsFromSession(currentTranscripts);
+    // Too short for a useful report
+    if (currentTranscripts.length <= 2 || !aiProviderRef.current) return;
+
+    const session = {
+      language: 'GERMAN',
+      duration: SESSION_DURATION_SECONDS - timeLeftRef.current,
+      sentenceCount: currentTranscripts.filter(t => t.speaker === 'user').length,
+    };
+    const provider = aiProviderRef.current;
+    let report: FeedbackReport;
+
+    setIsGeneratingFeedback(true);
+    try {
+      report = await provider.generateFeedback(currentTranscripts);
+    } catch (error) {
+      console.error("Failed to generate feedback:", error);
+      saveSession(session);
+      setNotice(`Your session was saved, but the report could not be created. ${aiHelp}`);
+      return;
+    } finally {
+      setIsGeneratingFeedback(false);
     }
-
-    // Trigger Feedback Generation if there is enough conversation
-    if (currentTranscripts.length > 2) {
-        setIsGeneratingFeedback(true);
-        try {
-            if (aiProviderRef.current) {
-                const report = await generateFeedback(aiProviderRef.current, currentTranscripts, selectedLanguage.code);
-                setFeedbackReport(report);
-                
-                // Save session with feedback
-                saveSession({
-                  language: selectedLanguage.code,
-                  duration: duration,
-                  sentenceCount: currentTranscripts.filter(t => t.speaker === 'user').length,
-                  feedback: report
-                });
-
-                // Generate training exercises
-                const exercises = await generatePersonalizedTraining(aiProviderRef.current, report, selectedLanguage.code);
-                setTrainingExercises(exercises);
-            }
-        } catch (error) {
-            console.error("Failed to generate feedback:", error);
-            // Save session even if feedback fails
-            saveSession({
-                language: selectedLanguage.code,
-                duration: duration,
-                sentenceCount: currentTranscripts.filter(t => t.speaker === 'user').length,
-            });
-        } finally {
-            setIsGeneratingFeedback(false);
-        }
-    }
+    saveSession({ ...session, feedback: report });
+    setFeedbackReport(report);
+    setTrainingExercises(await generatePersonalizedTraining(provider, report));
   };
 
   const handleStopRef = useRef(handleStop);
   useEffect(() => {
     handleStopRef.current = handleStop;
   }, [handleStop]);
+
+  const aiProblemRef = useRef(() => {});
+  useEffect(() => {
+    aiProblemRef.current = () => setNotice(`Frau Müller could not answer. ${aiHelp} Then say it again.`);
+  });
 
   // Initialize Provider and Client
   useEffect(() => {
@@ -190,33 +167,30 @@ const App: React.FC = () => {
     const callbacks = {
       onStateChange: (state: ConnectionState, errorMessage?: string) => {
         setConnectionState(state);
-        if (state === ConnectionState.ERROR && errorMessage) {
-          setConnectionError(errorMessage);
-        }
+        if (state === ConnectionState.ERROR) setConnectionError(errorMessage ?? null);
       },
       onTranscription: handleTranscriptionUpdate,
       onAudioLevel: (level: number, source: 'user' | 'ai') => {
         if (source === 'user') setUserVolume(level);
         else setAiVolume(level);
       },
+      onAIProblem: () => aiProblemRef.current(),
       onAutoStop: () => {
         handleStopRef.current();
       }
     };
 
-    const activeSystemInstruction =
-      customInstruction ||
-      (selectedLanguage.code === Language.GERMAN
-        ? selectedScenario.systemInstruction
-        : selectedLanguage.systemInstruction);
+    const activeSystemInstruction = buildInstruction(
+      customInstruction || selectedScenario.systemInstruction,
+      tutorStrictness
+    );
 
     if (selectedProvider === ProviderType.GEMINI) {
       if (apiKey) {
         liveClientRef.current = new LiveClient(
           apiKey,
           activeSystemInstruction,
-          tutorStrictness,
-          selectedLanguage.voiceName,
+          TEACHER.geminiVoice,
           callbacks
         );
       } else {
@@ -226,9 +200,6 @@ const App: React.FC = () => {
       liveClientRef.current = new LocalLiveClient(
         aiProviderRef.current,
         activeSystemInstruction,
-        tutorStrictness,
-        selectedLanguage.code,
-        selectedLanguage.voiceName,
         callbacks
       );
     }
@@ -237,7 +208,7 @@ const App: React.FC = () => {
       liveClientRef.current?.disconnect();
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [selectedLanguage, selectedProvider, tutorStrictness, selectedModel, geminiApiKey, selectedScenario, customInstruction]);
+  }, [selectedProvider, tutorStrictness, selectedModel, geminiApiKey, selectedScenario, customInstruction]);
 
   // Timer Logic
   useEffect(() => {
@@ -245,7 +216,7 @@ const App: React.FC = () => {
       timerRef.current = window.setInterval(() => {
         setTimeLeft((prev) => prev - 1);
       }, 1000);
-    } else if (timeLeft === 0) {
+    } else if (isTimerRunning && timeLeft === 0) {
        handleStop(); // Auto-stop when time runs out
     }
     return () => {
@@ -254,6 +225,7 @@ const App: React.FC = () => {
   }, [isTimerRunning, timeLeft]);
 
   const handleTranscriptionUpdate = (newItem: TranscriptionItem) => {
+    if (newItem.speaker === 'ai') setNotice(null);
     setTranscripts(prev => {
         const last = prev[prev.length - 1];
         if (last && last.speaker === newItem.speaker && !last.isComplete && !newItem.isComplete) {
@@ -275,18 +247,25 @@ const App: React.FC = () => {
       }
       return;
     }
+    await startSession();
+  };
+
+  const startSession = async () => {
     setConnectionError(null);
+    setNotice(null);
     setTranscripts([]);
     setFeedbackReport(null);
-    setTrainingExercises(null);
+    setTrainingExercises([]);
+    setIsTraining(false);
     setTimeLeft(SESSION_DURATION_SECONDS);
-    await liveClientRef.current.connect();
-    setIsTimerRunning(true);
+    await liveClientRef.current?.connect();
   };
 
   const resetSession = () => {
       setFeedbackReport(null);
-      setTrainingExercises(null);
+      setTrainingExercises([]);
+      setIsTraining(false);
+      setNotice(null);
       setTranscripts([]);
       setTimeLeft(SESSION_DURATION_SECONDS);
       setCustomInstruction(null);
@@ -296,16 +275,9 @@ const App: React.FC = () => {
   const handleStartBriefkastenCall = (roleplayInstruction: string, title: string) => {
     setCustomInstruction(roleplayInstruction);
     setActiveScenarioTitle(title);
-    setTimeout(async () => {
-      if (liveClientRef.current) {
-        setConnectionError(null);
-        setTranscripts([]);
-        setFeedbackReport(null);
-        setTrainingExercises(null);
-        setTimeLeft(SESSION_DURATION_SECONDS);
-        await liveClientRef.current.connect();
-        setIsTimerRunning(true);
-      }
+    // Wait for the client to be rebuilt with the letter's instructions
+    setTimeout(() => {
+      if (liveClientRef.current) startSession();
     }, 150);
   };
 
@@ -323,9 +295,9 @@ const App: React.FC = () => {
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center space-x-2">
-                <span className="text-2xl">{selectedLanguage.flag}</span>
+                <span className="text-2xl">🇩🇪</span>
                 <h1 className="text-xl font-bold tracking-tight text-gray-900">
-                  {selectedLanguage.name === 'German' ? 'Deutsch Daily' : 'English Express'}
+                  Deutsch-lehrerin
                 </h1>
             </div>
             
@@ -365,9 +337,7 @@ const App: React.FC = () => {
                 className="h-full transition-all duration-1000 ease-linear"
                 style={{ 
                   width: `${progressPercentage}%`,
-                  background: selectedLanguage.code === Language.GERMAN 
-                    ? 'linear-gradient(to right, #FBBF24, #EF4444, #000000)'
-                    : 'linear-gradient(to right, #3B82F6, #8B5CF6, #EC4899)'
+                  background: 'linear-gradient(to right, #FBBF24, #EF4444, #000000)'
                 }}
             />
         </div>
@@ -379,47 +349,41 @@ const App: React.FC = () => {
         <div className="md:col-span-12">
             
             {/* Logic to show Feedback Report OR Training Session OR the standard Visualizer */}
-            {trainingExercises ? (
+            {isTraining ? (
                 <div className="max-w-2xl mx-auto">
                     <TrainingSession exercises={trainingExercises} onComplete={resetSession} />
                 </div>
             ) : feedbackReport ? (
-                <FeedbackReportView report={feedbackReport} onClose={() => {
-                    if (!trainingExercises) resetSession();
-                }} />
+                <FeedbackReportView
+                    report={feedbackReport}
+                    onClose={resetSession}
+                    onTrain={trainingExercises.length > 0 ? () => setIsTraining(true) : undefined}
+                />
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                      {/* Left Column: Visuals & Controls */}
                     <div className="md:col-span-7 space-y-6">
-                        {/* Language & Provider Selector + Start Button */}
+                        {/* Scenario, AI and start button */}
                         {connectionState === ConnectionState.DISCONNECTED && !isGeneratingFeedback && (
                           <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                            <div>
-                              <h2 className="text-lg font-bold text-center mb-4 text-gray-900">1. Choose Your Language</h2>
-                              <LanguageSelector 
-                                selected={selectedLanguage}
-                                onSelect={setSelectedLanguage}
-                                disabled={connectionState !== ConnectionState.DISCONNECTED}
-                              />
-                            </div>
-
-                            {selectedLanguage.code === Language.GERMAN && (
-                              <div className="pt-4 border-t border-gray-50">
-                                <ScenarioSelector
-                                  selected={selectedScenario}
-                                  onSelect={(sc) => {
-                                    setSelectedScenario(sc);
-                                    setCustomInstruction(null);
-                                    setActiveScenarioTitle(null);
-                                  }}
-                                  disabled={connectionState !== ConnectionState.DISCONNECTED}
-                                />
-                              </div>
+                            {notice && (
+                              <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl p-3">
+                                {notice}
+                              </p>
                             )}
+
+                            <ScenarioSelector
+                              selected={selectedScenario}
+                              onSelect={(sc) => {
+                                setSelectedScenario(sc);
+                                setCustomInstruction(null);
+                                setActiveScenarioTitle(null);
+                              }}
+                            />
 
                             <div className="pt-4 border-t border-gray-50">
                               <h2 className="text-lg font-bold text-center mb-4 text-gray-900">
-                                {selectedLanguage.code === Language.GERMAN ? '3. Choose Your AI Brain' : '2. Choose Your AI Brain'}
+                                Choose Your AI
                               </h2>
                               <ProviderSelector 
                                 selected={selectedProvider}
@@ -470,11 +434,7 @@ const App: React.FC = () => {
                               >
                                   <span>🚀</span>
                                   <span>
-                                    {activeScenarioTitle 
-                                      ? `Start: ${activeScenarioTitle}` 
-                                      : selectedLanguage.code === Language.GERMAN
-                                      ? `Start: ${selectedScenario.title}`
-                                      : 'Start Conversation'}
+                                    {`Start: ${activeScenarioTitle ?? selectedScenario.title}`}
                                   </span>
                               </button>
                             </div>
@@ -486,7 +446,7 @@ const App: React.FC = () => {
                           <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 flex flex-col items-center justify-center min-h-[400px] animate-in fade-in duration-300">
                               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-black mx-auto mb-4"></div>
                               <h2 className="text-xl font-bold mb-2">Generating Report...</h2>
-                              <p className="text-gray-500">{selectedLanguage.teacherName} is writing down your feedback.</p>
+                              <p className="text-gray-500">{TEACHER.name} is writing down your feedback.</p>
                           </div>
                         )}
                         
@@ -499,14 +459,14 @@ const App: React.FC = () => {
                                   <Visualizer 
                                       isActive={connectionState === ConnectionState.CONNECTED}
                                       level={userVolume}
-                                      color={selectedLanguage.primaryColor}
+                                      color={TEACHER.colors.learner}
                                       label="You"
                                   />
                                   <Visualizer 
                                       isActive={connectionState === ConnectionState.CONNECTED}
                                       level={aiVolume}
-                                      color={selectedLanguage.secondaryColor}
-                                      label={selectedLanguage.teacherName}
+                                      color={TEACHER.colors.teacher}
+                                      label={TEACHER.name}
                                   />
                               </div>
 
@@ -519,7 +479,7 @@ const App: React.FC = () => {
                                             {connectionError || "Could not start voice session. Check your browser settings and permissions."}
                                           </p>
                                           <button 
-                                            onClick={() => setConnectionState(ConnectionState.DISCONNECTED)} 
+                                            onClick={() => liveClientRef.current?.disconnect()} 
                                             className="bg-black text-white px-5 py-2 rounded-full text-xs font-semibold hover:bg-gray-800 transition-colors shadow-md"
                                           >
                                             Close
@@ -536,6 +496,12 @@ const App: React.FC = () => {
                           </div>
                         )}
 
+                        {connectionState === ConnectionState.CONNECTED && notice && (
+                          <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl p-3">
+                            {notice}
+                          </p>
+                        )}
+
                         {/* Controls */}
                         {connectionState === ConnectionState.CONNECTED && (
                             <div className="flex justify-center space-x-4">
@@ -547,7 +513,9 @@ const App: React.FC = () => {
                                 </button>
                                 <div className="bg-blue-50 text-blue-800 px-4 py-3 rounded-xl text-sm flex items-center">
                                     <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                    Tip: Say "I am done" to end and get your report.
+                                    {selectedProvider === ProviderType.GEMINI
+                                      ? 'Press End Session to get your report.'
+                                      : 'Say "Ich bin fertig" or press End Session to get your report.'}
                                 </div>
                             </div>
                         )}
