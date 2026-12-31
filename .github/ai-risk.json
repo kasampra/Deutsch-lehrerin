@@ -1,0 +1,31 @@
+{
+  "tier1MaxChangedLines": 100,
+  "ignoreForSize": [
+    "**/package-lock.json",
+    "**/pnpm-lock.yaml",
+    "**/yarn.lock",
+    "**/poetry.lock",
+    "**/go.sum"
+  ],
+  "tier3Paths": [
+    ".github/**",
+    "scripts/ai/**",
+    "scripts/verify.sh",
+    "AGENTS.md",
+    "**/auth/**",
+    "**/authentication/**",
+    "**/authorization/**",
+    "**/security/**",
+    "**/payments/**",
+    "**/billing/**",
+    "**/migrations/**",
+    "**/infra/**",
+    "**/terraform/**",
+    "**/*.tf",
+    "src-tauri/**",
+    "package.json",
+    "services/letterService.ts",
+    "utils/progressUtils.ts",
+    "docs/PRIVACY.md"
+  ]
+}
