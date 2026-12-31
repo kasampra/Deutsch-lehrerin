@@ -1,6 +1,8 @@
 # 📱 Mobile Developer Specification: Deutsch-lehrerin
+
+> **Proposal, not built.**
+
 **Stack**: Tauri 2.11 · React 19 · TypeScript · Rust (tokio) · iOS (Swift) · Android (Kotlin)  
-**Repo root**: `c:\ownyourintelligence-business-OS\projects\deutsch-lehrerin\`
 
 > Read this before touching code: The Rust backend (`src-tauri/src/lib.rs`) is currently a near-empty shell with only `tauri-plugin-log`. The frontend talks to AI via HTTP to `localhost:11434` (Ollama) or Gemini cloud. All app state is in `localStorage`. Your job is to add 5 native mobile capabilities via Tauri's Rust/Swift/Kotlin plugin layer, keeping the React frontend as the UI.
 

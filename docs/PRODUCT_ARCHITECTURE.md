@@ -1,4 +1,7 @@
 # 🏗️ Product Architecture Document (PAD) v1.1
+
+> **Proposal, not built.** This describes a possible future design. Today the app is a React app in a thin Tauri window. docs/PRIVACY.md says what it does with data.
+
 ## Deutsch-lehrerin: Sovereign Voice-Learning Runtime & Platform
 
 **Document Version**: 1.1.0 (Hardened Production Specification)  
