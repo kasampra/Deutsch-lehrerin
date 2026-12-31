@@ -96,4 +96,6 @@ typings/
 # Vite build output
 dist
 
-package-lock.json
+# Playwright
+test-results
+playwright-report

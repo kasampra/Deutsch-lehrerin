@@ -1,10 +1,10 @@
 [package]
 name = "app"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+version = "0.2.0"
+description = "Open-source German tutor"
+authors = ["Praveen Kasam"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kasampra/Deutsch-lehrerin"
 edition = "2021"
 rust-version = "1.77.2"
 
