@@ -11,6 +11,8 @@ Under **Listening**, choose a download:
 | **Careful** | 255 MB | Most computers. Mishears fewer words |
 | **Quick** | 80 MB | Slower computers. Mishears more words |
 
+On GitHub's modest test computer, a three-second sentence took about 5 seconds with **Careful** and under 2 seconds with **Quick**.
+
 Both can still mishear you. If Frau Müller corrects something you did not say, check the transcript.
 
 ## Ollama

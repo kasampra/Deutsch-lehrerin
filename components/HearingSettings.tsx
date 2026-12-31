@@ -8,8 +8,8 @@ interface HearingSettingsProps {
 }
 
 const ABOUT: Record<SpeechModel, string> = {
-  small: 'Recommended. Mishears fewer words.',
-  base: 'For slower computers. Mishears more words.'
+  small: 'Recommended. Mishears fewer words, but takes longer.',
+  base: 'Answers sooner. Mishears more words.'
 };
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
