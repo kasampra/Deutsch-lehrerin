@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ProviderType } from '../types';
 import { listModels, needsKey, PROVIDER_NAMES } from '../services/aiProvider';
 import KeySettings from './KeySettings';
+import OllamaSetup from './OllamaSetup';
 
 interface ProviderSelectorProps {
   selected: ProviderType;
@@ -123,10 +124,19 @@ const ProviderSelector: React.FC<ProviderSelectorProps> = ({
                   : `Could not reach ${name}. Start it, then press Refresh.`}
               </p>
             )}
-            {status === 'ready' && models.length === 0 && (
+            {status === 'ready' && models.length === 0 && selected !== ProviderType.OLLAMA && (
               <p className="text-xs text-red-700 bg-red-50 border border-red-100 rounded-lg p-2">
                 {name} is running but has no model yet. Add one, then press Refresh.
               </p>
+            )}
+            {selected === ProviderType.OLLAMA && (status === 'failed' || (status === 'ready' && models.length === 0)) && (
+              <OllamaSetup
+                running={status === 'ready'}
+                onInstalled={(installed) => {
+                  onModelChange(ProviderType.OLLAMA, installed);
+                  setAttempt((n) => n + 1);
+                }}
+              />
             )}
           </div>
         )}

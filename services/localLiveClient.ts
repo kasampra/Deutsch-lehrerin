@@ -1,5 +1,7 @@
 import { ConnectionState, TranscriptionItem } from "../types";
 import { AIProvider } from "./aiProvider";
+import { createRecogniser } from "./localSpeech";
+import { germanUtterance } from "../utils/speak";
 
 export function sanitizeTTS(text: string): string {
   const correctionMatch = text.match(/\[Korrektur:\s*['"`]?(.*?)['"`]?\s*->\s*['"`]?(.*?)['"`]?\s*\|\s*(.*?)\]/i);
@@ -39,10 +41,8 @@ export class LocalLiveClient {
       onAutoStop?: () => void;
     }
   ) {
-    // Initialize Web Speech Recognition
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      this.recognition = new SpeechRecognition();
+    this.recognition = createRecogniser();
+    if (this.recognition) {
       this.recognition.continuous = true;
       this.recognition.interimResults = true;
       this.recognition.lang = 'de-DE';
@@ -93,11 +93,15 @@ export class LocalLiveClient {
         if (event.error === 'not-allowed') {
           msg = 'Microphone access is blocked. Please click the camera/mic icon in the browser address bar and grant access to continue.';
         } else if (event.error === 'network') {
-          msg = 'Speech recognition failed due to a network issue. Some browsers require internet to process speech recognition. Try Google Chrome or Microsoft Edge.';
+          msg = 'Speech recognition failed due to a network issue. Your browser needs the internet to understand speech. Choose a download under "Listening" to do it on your own computer.';
         } else if (event.error === 'audio-capture') {
           msg = 'No microphone was detected. Connect an input device and try again.';
         } else if (event.error === 'language-not-supported') {
           msg = 'Tutor speech recognition failed because the selected language is not supported by your browser\'s voice engine.';
+        } else if (event.error === 'no-microphone') {
+          msg = 'This window cannot use the microphone. Open the app in Chrome or Edge.';
+        } else if (event.error === 'local-speech') {
+          msg = 'Listening on your computer stopped working. Under "Listening", remove the download and install it again.';
         } else if (event.error) {
           msg = `Speech recognition error: ${event.error}`;
         }
@@ -109,11 +113,21 @@ export class LocalLiveClient {
 
   public async connect() {
     if (!this.recognition) {
-      this.fail('Speech recognition does not work here. Open the app in a current version of Chrome or Edge.');
+      this.fail('The app cannot hear you yet. Choose a download under "Listening" first.');
       return;
     }
 
     this.isConnected = true;
+    if (this.recognition.prepare) {
+      this.callbacks.onStateChange(ConnectionState.CONNECTING);
+      try {
+        await this.recognition.prepare();
+      } catch (e) {
+        if (this.isConnected) this.recognition.onerror({ error: 'local-speech' });
+        return;
+      }
+      if (!this.isConnected) return; // The learner left while the model was loading
+    }
     this.callbacks.onStateChange(ConnectionState.CONNECTED);
     this.recognition.start();
     
@@ -191,6 +205,12 @@ export class LocalLiveClient {
     return responseText;
   }
 
+  private setAISpeaking(speaking: boolean) {
+    this.isAISpeaking = speaking;
+    // Local recognition answers a few seconds late, so it must stop hearing now and not when the text arrives
+    if (this.recognition) this.recognition.muted = speaking;
+  }
+
   private handleAISpeech(text: string) {
     this.callbacks.onTranscription({
       speaker: 'ai',
@@ -201,16 +221,15 @@ export class LocalLiveClient {
 
     if (!this.synthesis) return;
     const spokenText = sanitizeTTS(text);
-    const utterance = new SpeechSynthesisUtterance(spokenText);
-    utterance.lang = 'de-DE';
+    const utterance = germanUtterance(spokenText);
     
     utterance.onstart = () => {
-      this.isAISpeaking = true;
+      this.setAISpeaking(true);
       this.callbacks.onAudioLevel(0.8, 'ai');
     };
     
     utterance.onend = () => {
-      this.isAISpeaking = false;
+      this.setAISpeaking(false);
       this.callbacks.onAudioLevel(0, 'ai');
       // Ensure microphone continues listening after AI finishes speaking
       if (this.isConnected && this.recognition) {
@@ -223,7 +242,7 @@ export class LocalLiveClient {
     };
 
     utterance.onerror = () => {
-      this.isAISpeaking = false;
+      this.setAISpeaking(false);
       this.callbacks.onAudioLevel(0, 'ai');
     };
 

@@ -11,6 +11,7 @@ import Visualizer from './components/Visualizer';
 import Transcript from './components/Transcript';
 import FeedbackReportView from './components/FeedbackReport';
 import ProviderSelector from './components/ProviderSelector';
+import HearingSettings from './components/HearingSettings';
 import DailyPractice from './components/DailyPractice';
 import ProgressDashboard from './components/ProgressDashboard';
 import WelcomeModal from './components/WelcomeModal';
@@ -68,6 +69,9 @@ const App: React.FC = () => {
   const [feedbackReport, setFeedbackReport] = useState<FeedbackReport | null>(null);
   const [trainingExercises, setTrainingExercises] = useState<TrainingExercise[]>([]);
   const [isTraining, setIsTraining] = useState(false);
+
+  // Counts changes to who listens, so the next lesson uses the new choice
+  const [hearingVersion, setHearingVersion] = useState(0);
 
   const liveClientRef = useRef<LiveClient | LocalLiveClient | null>(null);
   const aiProviderRef = useRef<AIProvider | null>(null);
@@ -196,7 +200,7 @@ const App: React.FC = () => {
       liveClientRef.current?.disconnect();
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [selectedProvider, tutorStrictness, selectedModel, apiKey, selectedScenario, customInstruction]);
+  }, [selectedProvider, tutorStrictness, selectedModel, apiKey, selectedScenario, customInstruction, hearingVersion]);
 
   // Timer Logic
   useEffect(() => {
@@ -377,6 +381,10 @@ const App: React.FC = () => {
                                 model={selectedModel}
                                 onModelChange={(provider, model) => setModels((prev) => ({ ...prev, [provider]: model }))}
                               />
+                            </div>
+
+                            <div className="pt-4 border-t border-gray-50">
+                              <HearingSettings onChange={() => { setHearingVersion((n) => n + 1); setNotice(null); }} />
                             </div>
 
                             <div className="pt-4 border-t border-gray-50">

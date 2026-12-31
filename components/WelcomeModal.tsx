@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getHearing, microphoneAvailable } from '../services/localSpeech';
 
 const WelcomeModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -10,9 +11,8 @@ const WelcomeModal: React.FC = () => {
       setIsOpen(true);
     }
 
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     setCompatibility({
-      stt: !!SpeechRecognition,
+      stt: microphoneAvailable() && !!getHearing(),
       tts: !!window.speechSynthesis
     });
   }, []);
@@ -56,16 +56,17 @@ const WelcomeModal: React.FC = () => {
           </div>
 
           <p className="mb-8 p-4 bg-gray-50 border border-gray-100 rounded-2xl text-left text-xs text-gray-600">
-            <strong>Your voice:</strong> your browser turns speech into text, and most browsers send the audio to an online service to do that. This applies with Ollama and LM Studio too. Speech recognition on your own computer is planned.
+            <strong>Your voice:</strong> most browsers send it to an online service to turn it into text, even with Ollama or LM Studio. To keep it on your computer, choose a download under "Listening". Lessons with Gemini always send your voice to Google.
           </p>
 
           {(!compatibility.stt || !compatibility.tts) && (
             <div className="mb-8 p-4 bg-orange-50 border border-orange-100 rounded-2xl text-left">
               <p className="text-xs font-bold text-orange-800 uppercase mb-1">⚠️ System Warning</p>
               <p className="text-xs text-orange-700">
-                {!compatibility.stt && "The app cannot hear you here. "}
-                {!compatibility.tts && "The app cannot speak here. "}
-                For spoken lessons, open it in Chrome or Edge.
+                {!microphoneAvailable()
+                  ? 'This window cannot use the microphone. For spoken lessons, open the app in Chrome or Edge. '
+                  : !compatibility.stt && 'The app cannot hear you yet. Choose a download under "Listening" on the next screen. '}
+                {!compatibility.tts && 'The app cannot speak here, so you read the teacher\'s answers. To hear them, open it in Chrome or Edge.'}
               </p>
             </div>
           )}

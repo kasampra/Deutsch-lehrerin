@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getHearing } from '../services/localSpeech';
+import { germanVoice } from '../utils/speak';
 
 interface MicDiagnosticModalProps {
   isOpen: boolean;
@@ -7,7 +9,7 @@ interface MicDiagnosticModalProps {
 
 const MicDiagnosticModal: React.FC<MicDiagnosticModalProps> = ({ isOpen, onClose }) => {
   const [micStatus, setMicStatus] = useState<'checking' | 'granted' | 'denied' | 'unsupported'>('checking');
-  const [speechRecStatus, setSpeechRecStatus] = useState<'supported' | 'unsupported'>('checking' as any);
+  const hearing = getHearing();
   const [volumeLevel, setVolumeLevel] = useState<number>(0);
   const [testedSpeaker, setTestedSpeaker] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -22,10 +24,6 @@ const MicDiagnosticModal: React.FC<MicDiagnosticModalProps> = ({ isOpen, onClose
       cleanupAudio();
       return;
     }
-
-    // Check Speech Recognition support
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    setSpeechRecStatus(SpeechRecognition ? 'supported' : 'unsupported');
 
     // Check & request Microphone access
     startMicStream();
@@ -206,13 +204,13 @@ const MicDiagnosticModal: React.FC<MicDiagnosticModalProps> = ({ isOpen, onClose
           {/* Diagnostic Item 2: Speech Recognition */}
           <div className="p-4 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-gray-800">2. Speech Recognition Engine</p>
-              <p className="text-[10px] text-gray-400">Web Speech API (Chrome / Edge / Safari)</p>
+              <p className="text-xs font-bold text-gray-800">2. Understanding speech</p>
+              <p className="text-[10px] text-gray-400">{hearing === 'browser' ? 'Your browser\'s service' : hearing ? 'On this computer' : 'Choose a download under "Listening"'}</p>
             </div>
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              speechRecStatus === 'supported' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+              hearing ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
             }`}>
-              {speechRecStatus === 'supported' ? '✓ Supported' : '✕ Unsupported'}
+              {hearing ? '✓ Ready' : '✕ Not set up'}
             </span>
           </div>
 
@@ -220,7 +218,7 @@ const MicDiagnosticModal: React.FC<MicDiagnosticModalProps> = ({ isOpen, onClose
           <div className="p-4 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-gray-800">3. Speaker & Headphones</p>
-              <p className="text-[10px] text-gray-400">Test audio playback chime</p>
+              <p className="text-[10px] text-gray-400">{germanVoice() ? 'A German voice is installed' : 'No German voice found. Add one in your system\'s language settings'}</p>
             </div>
             <button
               onClick={playTestChime}
