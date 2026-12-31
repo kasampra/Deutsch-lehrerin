@@ -46,6 +46,13 @@ async function ollama(page: Page) {
   });
 }
 
+test('a new learner can start in a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 });
+  await page.goto('/');
+  await page.getByRole('button', { name: "Let's Get Started" }).click({ timeout: 3000 });
+  await expect(page.getByText('Scenario Lab')).toBeVisible();
+});
+
 test('looks right without internet and contacts no outside server', async ({ page }) => {
   const external = await open(page);
   await expect(page.getByRole('button', { name: /^🚀 ?Start/ })).toHaveCSS('background-color', 'rgb(0, 0, 0)');

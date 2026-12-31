@@ -26,7 +26,7 @@ const WelcomeModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-[2rem] shadow-2xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in duration-300">
+      <div className="bg-white rounded-[2rem] shadow-2xl max-w-xl w-full max-h-full overflow-y-auto animate-in fade-in zoom-in duration-300">
         <div className="p-8 md:p-12 text-center">
           <div className="w-20 h-20 bg-red-50 rounded-3xl flex items-center justify-center mx-auto mb-6">
             <span className="text-4xl">🛡️</span>
