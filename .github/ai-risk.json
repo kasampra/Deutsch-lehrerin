@@ -29,6 +29,10 @@
     "docs/PRIVACY.md",
     "services/keyStore.ts",
     "services/aiProvider.ts",
-    "components/KeySettings.tsx"
+    "components/KeySettings.tsx",
+    "services/localSpeech.ts",
+    "services/speechWorker.ts",
+    "services/speechModels.ts",
+    "services/modelStore.ts"
   ]
 }

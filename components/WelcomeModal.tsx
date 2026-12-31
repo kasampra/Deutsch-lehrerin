@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getHearing } from '../services/localSpeech';
+import { getHearing, microphoneAvailable } from '../services/localSpeech';
 
 const WelcomeModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -12,7 +12,7 @@ const WelcomeModal: React.FC = () => {
     }
 
     setCompatibility({
-      stt: !!getHearing(),
+      stt: microphoneAvailable() && !!getHearing(),
       tts: !!window.speechSynthesis
     });
   }, []);
@@ -63,7 +63,9 @@ const WelcomeModal: React.FC = () => {
             <div className="mb-8 p-4 bg-orange-50 border border-orange-100 rounded-2xl text-left">
               <p className="text-xs font-bold text-orange-800 uppercase mb-1">⚠️ System Warning</p>
               <p className="text-xs text-orange-700">
-                {!compatibility.stt && 'The app cannot hear you yet. Choose a download under "Listening" on the next screen. '}
+                {!microphoneAvailable()
+                  ? 'This window cannot use the microphone. For spoken lessons, open the app in Chrome or Edge. '
+                  : !compatibility.stt && 'The app cannot hear you yet. Choose a download under "Listening" on the next screen. '}
                 {!compatibility.tts && 'The app cannot speak here, so you read the teacher\'s answers. To hear them, open it in Chrome or Edge.'}
               </p>
             </div>

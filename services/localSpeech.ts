@@ -9,7 +9,7 @@ const browserRecogniser = () => (window as any).SpeechRecognition || (window as 
 
 export const browserCanHear = (): boolean => !!browserRecogniser();
 
-/** The desktop window on Linux gives apps no microphone. */
+/** Some app windows, and pages opened over plain http from another computer, get no microphone. */
 export const microphoneAvailable = (): boolean => !!navigator.mediaDevices?.getUserMedia;
 
 /** Who listens: a downloaded model, the browser's service, or nobody yet. */

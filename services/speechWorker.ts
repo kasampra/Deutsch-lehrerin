@@ -62,7 +62,10 @@ async function hear(frame: Float32Array) {
 
 async function write(sentence: Float32Array | null) {
   if (!sentence) return;
+  const from = performance.now();
   const { text } = await listener(sentence, { language: 'german', task: 'transcribe' });
+  const seconds = (ms: number) => (ms / 1000).toFixed(1);
+  console.debug(`Understood ${seconds((sentence.length / SAMPLE_RATE) * 1000)} s of speech in ${seconds(performance.now() - from)} s`);
   reply({ type: 'text', text: cleanTranscript(text) });
 }
 
